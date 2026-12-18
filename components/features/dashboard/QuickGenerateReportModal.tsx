@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Switch } from "@/components/ui/Switch";
@@ -124,21 +125,19 @@ export function QuickGenerateReportModal({ open, onClose }: QuickGenerateReportM
             </div>
             <div>
               <ModalFieldLabel htmlFor="rep-from">From Date</ModalFieldLabel>
-              <Input
+              <DatePicker
                 id="rep-from"
-                type="date"
                 value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
+                onChange={setFromDate}
                 className={modalFieldCls}
               />
             </div>
             <div>
               <ModalFieldLabel htmlFor="rep-to">To Date</ModalFieldLabel>
-              <Input
+              <DatePicker
                 id="rep-to"
-                type="date"
                 value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
+                onChange={setToDate}
                 className={modalFieldCls}
               />
             </div>

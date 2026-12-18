@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, LogOut, UserCheck, UserX, ChevronDown } from "lucide-react";
+import { ArrowRight, Clock, LogOut, UserCheck, UserX } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { FilterSelect } from "@/components/common/FilterSelect";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
@@ -26,39 +27,6 @@ import {
   mockWeeklyAttendanceRate,
 } from "@/lib/mock-attendance";
 import { cn } from "@/lib/utils";
-
-function FilterPill({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { label: string; value: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label className="relative inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surface pl-3 pr-8 text-xs text-foreground-secondary transition-colors hover:border-border-strong">
-      <span className="pointer-events-none whitespace-nowrap">
-        {label}: <span className="font-semibold text-foreground">{options.find((o) => o.value === value)?.label}</span>
-      </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 w-full cursor-pointer opacity-0"
-        aria-label={label}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5" />
-    </label>
-  );
-}
 
 export default function AttendanceDashboardPage() {
   const [dateRange, setDateRange] = React.useState("7d");
@@ -83,9 +51,9 @@ export default function AttendanceDashboardPage() {
 
       {/* Filter row */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <FilterPill label="Date Range" value={dateRange} options={dateRangeOptions} onChange={setDateRange} />
-        <FilterPill label="Location" value={hub} options={hubOptions} onChange={setHub} />
-        <FilterPill label="Department" value={department} options={departmentFilterOptions} onChange={setDepartment} />
+        <FilterSelect label="Date Range" value={dateRange} options={dateRangeOptions} onChange={setDateRange} allValue="7d" />
+        <FilterSelect label="Location" value={hub} options={hubOptions} onChange={setHub} />
+        <FilterSelect label="Department" value={department} options={departmentFilterOptions} onChange={setDepartment} />
         <div className="inline-flex overflow-hidden rounded-md border border-border">
           <button
             type="button"

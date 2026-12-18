@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ListboxPopover } from "@/components/ui/ListboxPopover";
 import type { SelectOption } from "@/types/ui";
 
 export interface FilterSelectProps<V extends string = string> {
@@ -25,34 +26,50 @@ export function FilterSelect<V extends string = string>({
   allValue = "all" as V,
   className,
 }: FilterSelectProps<V>) {
-  const id = React.useId();
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const listboxId = React.useId();
   const active = value !== allValue;
+  const selectedLabel = options.find((o) => o.value === value)?.label ?? "All";
+
   return (
-    <label
-      htmlFor={id}
-      className={cn(
-        "relative inline-flex h-8 items-center rounded-md border bg-surface pl-3 pr-8 text-xs transition-colors cursor-pointer",
-        active ? "border-secondary text-secondary" : "border-border text-foreground-secondary hover:border-border-strong",
-        className
-      )}
-    >
-      <span className="pointer-events-none whitespace-nowrap">
-        {label}: <span className="font-semibold text-foreground">{options.find((o) => o.value === value)?.label ?? "All"}</span>
-      </span>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value as V)}
-        className="absolute inset-0 w-full cursor-pointer opacity-0"
+    <div ref={containerRef} className="relative inline-block">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
         aria-label={label}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "relative inline-flex h-8 cursor-pointer items-center rounded-md border bg-surface pl-3 pr-8 text-xs transition-colors",
+          active
+            ? "border-secondary text-secondary hover:border-secondary-hover"
+            : "border-border text-foreground-secondary hover:border-border-strong",
+          open && "border-secondary",
+          className
+        )}
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5" />
-    </label>
+        <span className="pointer-events-none whitespace-nowrap">
+          {label}: <span className="font-semibold text-foreground">{selectedLabel}</span>
+        </span>
+        <ChevronDown
+          className={cn(
+            "pointer-events-none absolute right-2.5 h-3.5 w-3.5 transition-transform duration-200",
+            open && "rotate-180"
+          )}
+          aria-hidden
+        />
+      </button>
+      <ListboxPopover
+        open={open}
+        onOpenChange={setOpen}
+        options={options}
+        value={value}
+        onSelect={(v) => onChange(v)}
+        containerRef={containerRef}
+        listboxId={listboxId}
+      />
+    </div>
   );
 }

@@ -49,7 +49,7 @@ export function Dropdown({ trigger, items, align = "right", className, menuClass
         <div
           role="menu"
           className={cn(
-            "absolute z-40 mt-1.5 min-w-44 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-elevated",
+            "absolute z-50 mt-1.5 min-w-44 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-elevated animate-dropdown-in",
             align === "right" ? "right-0" : "left-0",
             menuClassName
           )}

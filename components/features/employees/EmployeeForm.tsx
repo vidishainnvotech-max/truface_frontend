@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useToast } from "@/components/ui/Toast";
@@ -218,11 +219,10 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
               </div>
               <div>
                 <ModalFieldLabel htmlFor="emp-joining">Joining Date</ModalFieldLabel>
-                <Input
+                <DatePicker
                   id="emp-joining"
-                  type="date"
                   value={values.joiningDate}
-                  onChange={(e) => set("joiningDate", e.target.value)}
+                  onChange={(v) => set("joiningDate", v)}
                   disabled={submitting}
                   className={modalFieldCls}
                 />

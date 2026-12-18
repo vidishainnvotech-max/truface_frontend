@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import {
@@ -169,11 +170,10 @@ export function QuickAddEmployeeModal({ open, onClose }: QuickAddEmployeeModalPr
             </div>
             <div>
               <ModalFieldLabel htmlFor="emp-joining">Joining Date</ModalFieldLabel>
-              <Input
+              <DatePicker
                 id="emp-joining"
-                type="date"
                 value={joiningDate}
-                onChange={(e) => setJoiningDate(e.target.value)}
+                onChange={setJoiningDate}
                 className={modalFieldCls}
               />
             </div>
