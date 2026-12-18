@@ -42,10 +42,12 @@ export function ListboxPopover<V extends string | number = string>({
   const selectedIndex = React.useMemo(() => options.findIndex((o) => o.value === value), [options, value]);
   const [activeIndex, setActiveIndex] = React.useState(selectedIndex >= 0 ? selectedIndex : 0);
 
-  React.useEffect(() => {
-    if (!open) return;
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : options.findIndex((o) => !o.disabled));
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Reset the keyboard-active option whenever the popover opens (render-phase adjustment).
+  const [wasOpen, setWasOpen] = React.useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setActiveIndex(selectedIndex >= 0 ? selectedIndex : options.findIndex((o) => !o.disabled));
+  }
 
   React.useEffect(() => {
     if (!open) return;

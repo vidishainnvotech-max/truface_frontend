@@ -55,17 +55,28 @@ export function DatePicker({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const selected = parseDate(value);
-  const today = new Date();
-  const [view, setView] = React.useState(() => {
-    const base = selected ?? today;
-    return { year: base.getFullYear(), month: base.getMonth() };
-  });
+
+  // The wall clock is unstable during prerender, so read it once after mount.
+  const [today, setToday] = React.useState<Date | null>(null);
+  const [view, setView] = React.useState(() =>
+    selected ? { year: selected.getFullYear(), month: selected.getMonth() } : { year: 1970, month: 0 }
+  );
 
   React.useEffect(() => {
-    if (!open) return;
-    const base = parseDate(value) ?? new Date();
-    setView({ year: base.getFullYear(), month: base.getMonth() });
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+    const now = new Date();
+    setToday(now);
+    setView((v) => (selected ? v : { year: now.getFullYear(), month: now.getMonth() }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Jump the calendar to the selected month whenever the popover opens (render-phase adjustment).
+  const [wasOpen, setWasOpen] = React.useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      const base = parseDate(value) ?? today;
+      if (base) setView({ year: base.getFullYear(), month: base.getMonth() });
+    }
+  }
 
   React.useEffect(() => {
     if (!open) return;
@@ -105,6 +116,7 @@ export function DatePicker({
 
   return (
     <div ref={containerRef} className="relative w-full">
+      {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-invalid on button mirrors native date input invalid state */}
       <button
         type="button"
         id={id}
@@ -176,7 +188,10 @@ export function DatePicker({
               const str = toDateStr(date);
               const isSelected = value === str;
               const isToday =
-                day === today.getDate() && view.month === today.getMonth() && view.year === today.getFullYear();
+                today !== null &&
+                day === today.getDate() &&
+                view.month === today.getMonth() &&
+                view.year === today.getFullYear();
               return (
                 <button
                   key={day}

@@ -55,7 +55,7 @@ export function DeviceDetailsPanel({ device }: DeviceDetailsPanelProps) {
         className="space-y-5 pb-4"
       >
         <Card>
-          <p className="text-sm text-foreground-muted">No device exists with ID "{device.id}".</p>
+          <p className="text-sm text-foreground-muted">No device exists with ID &quot;{device.id}&quot;.</p>
         </Card>
       </DashboardLayout>
     );

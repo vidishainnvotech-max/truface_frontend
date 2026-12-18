@@ -29,6 +29,7 @@ function SelectInner<V extends string | number = string>(
 
   return (
     <div ref={containerRef} className="relative w-full">
+      {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-invalid on button mirrors native select invalid state */}
       <button
         ref={ref}
         type="button"
