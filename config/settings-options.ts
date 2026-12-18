@@ -1,12 +1,19 @@
 import type { SelectOption } from "@/types/ui";
 import type {
+  AdminProfileValues,
+  AlertGroupDef,
   ApiKey,
   ApiKeyScope,
+  AttendanceSettingsValues,
+  AuthLevel,
+  CompanySettingsValues,
   EmailNotificationId,
   GeneralSettingsValues,
   NotificationSettingsValues,
+  NotificationTabValues,
   SecuritySettingsValues,
   SettingsSection,
+  VerificationSettingsValues,
 } from "@/types/settings";
 
 export const settingsSections: SettingsSection[] = [
@@ -181,4 +188,187 @@ export const defaultNotificationSettings: NotificationSettingsValues = {
     storageWarning: true,
     licenseExpiryReminder: false,
   },
+};
+
+/* ================= Settings & Preferences tabs ================= */
+
+/* ---------- Company ---------- */
+
+export const companyTimezoneOptions: SelectOption[] = [
+  { label: "(GMT+05:30) Chennai, Kolkata, Mumbai, New Delhi", value: "IST" },
+  { label: "(GMT+04:00) Dubai, Abu Dhabi, Muscat", value: "GST" },
+  { label: "(GMT+00:00) London, Dublin, Lisbon", value: "GMT" },
+  { label: "(GMT-05:00) New York, Toronto, Lima", value: "EST" },
+  { label: "(GMT+08:00) Singapore, Hong Kong, Beijing", value: "SGT" },
+];
+
+export const hqOptions: SelectOption[] = [
+  { label: "Mumbai HQ", value: "mumbai" },
+  { label: "Pune Plant", value: "pune" },
+  { label: "Delhi NCR Office", value: "delhi" },
+  { label: "Bengaluru R&D Center", value: "bengaluru" },
+];
+
+export const defaultCompanySettings: CompanySettingsValues = {
+  companyName: "TrueFace India Pvt Ltd",
+  primaryIndustry: "Heavy Industrial Manufacturing",
+  contactEmail: "ops@trueface.in",
+  phone: "+91 222 555-0192",
+  headquarters: "Building 4B, Sector 7, MIDC Industrial Area, Pune, Maharashtra - 411019",
+  timezone: "IST",
+  shiftOpsStart: "09:00 AM",
+  shiftOpsEnd: "06:00 PM",
+};
+
+/* ---------- Attendance ---------- */
+
+export const defaultAttendanceSettings: AttendanceSettingsValues = {
+  factoryMode: true,
+  fieldMode: true,
+  duplicateWindow: "30 minutes",
+  defaultShiftStart: "09:00",
+  defaultShiftEnd: "18:00",
+  gracePeriod: "15 minutes",
+  maxOfflineStorage: "72 Hours",
+  autoSyncOnReconnect: true,
+};
+
+/* ---------- Verification ---------- */
+
+export const authLevels: AuthLevel[] = [
+  {
+    id: "level-1",
+    title: "Level 1: Fast Mode Authentication",
+    description: "RFID smartcard swipes only. Recommendation for high-throughput gates.",
+  },
+  {
+    id: "level-2",
+    title: "Level 2: Standard Secure Verification",
+    description: "Biometric fingerprint match. Ideal for standard shift attendance logs.",
+  },
+  {
+    id: "level-3",
+    title: "Level 3: High Security Inspection",
+    description: "AI Facial Recognition with Active Liveness Detection.",
+  },
+  {
+    id: "level-4",
+    title: "Level 4: Hybrid Multifactor (MFA)",
+    description: "Enforce card swipe + subsequent face audit. Locked for standard fab.",
+  },
+];
+
+export const defaultVerificationSettings: VerificationSettingsValues = {
+  enabledLevels: { "level-1": true, "level-2": true, "level-3": true, "level-4": false },
+  minConfidence: 85,
+  fakeGpsDetection: true,
+  abnormalPatternAudits: true,
+};
+
+/* ---------- Notifications ---------- */
+
+export const notificationAlertGroups: AlertGroupDef[] = [
+  {
+    id: "attendance",
+    title: "Attendance Alerts",
+    alerts: [
+      {
+        id: "lateArrival",
+        label: "Late Arrival Alert",
+        description: "Trigger notification if an employee arrives 15+ minutes past shift start",
+      },
+      {
+        id: "absentee",
+        label: "Absentee Notification",
+        description: "Notify supervisors when shift-essential operators fail to check in",
+      },
+      {
+        id: "earlyDeparture",
+        label: "Early Departure",
+        description: "Alert if employee leaves before designated work hours complete",
+      },
+    ],
+  },
+  {
+    id: "security",
+    title: "Security Alerts",
+    alerts: [
+      {
+        id: "verificationFailures",
+        label: "Verification Failures",
+        description: "Enterprise alert when face identity scan score falls below 85% threshold",
+      },
+      {
+        id: "suspiciousActivity",
+        label: "Suspicious Activity",
+        description: "Flag identical clock-ins with different cards within 30 seconds",
+      },
+      {
+        id: "fakeGpsDetection",
+        label: "Fake GPS Detection",
+        description: "Block and notify on spoofed coordinates or geofence breaches",
+      },
+    ],
+  },
+  {
+    id: "sync",
+    title: "Sync & Device Alerts",
+    alerts: [
+      {
+        id: "cloudSyncFailure",
+        label: "Cloud Sync Failure",
+        description: "Notify when Edge nodes fail to push local attendance to AWS server",
+      },
+      {
+        id: "deviceOffline",
+        label: "Device Offline Detection",
+        description: "Alert when a factory thermal or face scan camera is unreachable for 5 minutes",
+      },
+    ],
+  },
+  {
+    id: "reports",
+    title: "Report Notifications",
+    alerts: [
+      {
+        id: "dailySummaryEmail",
+        label: "Daily Summary Email",
+        description: "Send iCal/RSC containing presence/absence metrics at 8:00 PM IST daily",
+      },
+      {
+        id: "weeklyInsights",
+        label: "Weekly Insights Digest",
+        description: "Compile system accuracy, sync statistics, and device uptime",
+      },
+    ],
+  },
+];
+
+export const defaultNotificationTabValues: NotificationTabValues = {
+  alerts: {
+    lateArrival: true,
+    absentee: true,
+    earlyDeparture: false,
+    verificationFailures: true,
+    suspiciousActivity: true,
+    fakeGpsDetection: true,
+    cloudSyncFailure: true,
+    deviceOffline: true,
+    dailySummaryEmail: true,
+    weeklyInsights: false,
+  },
+  emailRecipients: "ops-alerts@trueface.in",
+};
+
+/* ---------- Admin Profile ---------- */
+
+export const defaultAdminProfileValues: AdminProfileValues = {
+  fullName: "Arjun Sharma",
+  email: "arjun.sharma@trueface.in",
+  phone: "+91 98765 43210",
+  assignedHq: "mumbai",
+  currentPassword: "Sup3rSecret!",
+  newPassword: "",
+  confirmPassword: "",
+  twoFactor: true,
 };

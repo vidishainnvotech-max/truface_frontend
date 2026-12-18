@@ -75,3 +75,76 @@ export interface NotificationSettingsValues {
     licenseExpiryReminder: boolean;
   };
 }
+
+/* ---------- Settings & Preferences tabs ---------- */
+
+export interface CompanySettingsValues {
+  companyName: string;
+  primaryIndustry: string;
+  contactEmail: string;
+  phone: string;
+  headquarters: string;
+  timezone: string;
+  shiftOpsStart: string;
+  shiftOpsEnd: string;
+}
+
+export interface AttendanceSettingsValues {
+  factoryMode: boolean;
+  fieldMode: boolean;
+  duplicateWindow: string;
+  defaultShiftStart: string;
+  defaultShiftEnd: string;
+  gracePeriod: string;
+  maxOfflineStorage: string;
+  autoSyncOnReconnect: boolean;
+}
+
+export type AuthLevelId = "level-1" | "level-2" | "level-3" | "level-4";
+
+export interface AuthLevel {
+  id: AuthLevelId;
+  title: string;
+  description: string;
+}
+
+export interface VerificationSettingsValues {
+  enabledLevels: Record<AuthLevelId, boolean>;
+  minConfidence: number;
+  fakeGpsDetection: boolean;
+  abnormalPatternAudits: boolean;
+}
+
+export type AlertId =
+  | "lateArrival"
+  | "absentee"
+  | "earlyDeparture"
+  | "verificationFailures"
+  | "suspiciousActivity"
+  | "fakeGpsDetection"
+  | "cloudSyncFailure"
+  | "deviceOffline"
+  | "dailySummaryEmail"
+  | "weeklyInsights";
+
+export interface AlertGroupDef {
+  id: string;
+  title: string;
+  alerts: { id: AlertId; label: string; description: string }[];
+}
+
+export interface NotificationTabValues {
+  alerts: Record<AlertId, boolean>;
+  emailRecipients: string;
+}
+
+export interface AdminProfileValues {
+  fullName: string;
+  email: string;
+  phone: string;
+  assignedHq: string;
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+  twoFactor: boolean;
+}

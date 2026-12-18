@@ -14,6 +14,8 @@ export interface SwitchProps {
   className?: string;
   /** Put label on the left of the toggle (settings-row style). */
   labelPosition?: "left" | "right";
+  /** On-state track color. */
+  tone?: "brand" | "success";
 }
 
 export function Switch({
@@ -26,6 +28,7 @@ export function Switch({
   id,
   className,
   labelPosition = "right",
+  tone = "brand",
 }: SwitchProps) {
   const autoId = React.useId();
   const switchId = id ?? autoId;
@@ -45,7 +48,7 @@ export function Switch({
       className={cn(
         "relative inline-flex shrink-0 items-center rounded-full border-2 border-transparent transition-colors focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50",
         track,
-        checked ? "bg-secondary" : "bg-border-strong"
+        checked ? (tone === "success" ? "bg-success" : "bg-secondary") : "bg-border-strong"
       )}
     >
       <span
