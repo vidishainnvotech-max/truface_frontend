@@ -56,25 +56,22 @@ export function DatePicker({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const selected = parseDate(value);
 
-  // The wall clock is unstable during prerender, so read it once after mount.
+  // The wall clock is unstable during prerender, so it is only read when the
+  // popover actually opens (client interaction — never during prerender).
   const [today, setToday] = React.useState<Date | null>(null);
   const [view, setView] = React.useState(() =>
     selected ? { year: selected.getFullYear(), month: selected.getMonth() } : { year: 1970, month: 0 }
   );
 
-  React.useEffect(() => {
-    const now = new Date();
-    setToday(now);
-    setView((v) => (selected ? v : { year: now.getFullYear(), month: now.getMonth() }));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Jump the calendar to the selected month whenever the popover opens (render-phase adjustment).
+  // On open (render-phase adjustment): jump to the selected month and refresh "today".
   const [wasOpen, setWasOpen] = React.useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      const base = parseDate(value) ?? today;
-      if (base) setView({ year: base.getFullYear(), month: base.getMonth() });
+      const now = new Date();
+      const base = parseDate(value) ?? now;
+      setToday(now);
+      setView({ year: base.getFullYear(), month: base.getMonth() });
     }
   }
 
