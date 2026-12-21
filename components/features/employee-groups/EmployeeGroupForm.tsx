@@ -37,7 +37,6 @@ const statusOptions: SelectOption<"active" | "inactive">[] = [
 
 function groupToFormValues(g: EmployeeGroup): EmployeeGroupFormValues {
   return {
-    code: g.code,
     name: g.name,
     groupType: g.groupType,
     description: g.description,
@@ -51,7 +50,6 @@ function groupToFormValues(g: EmployeeGroup): EmployeeGroupFormValues {
 }
 
 const emptyValues: EmployeeGroupFormValues = {
-  code: "",
   name: "",
   groupType: "general",
   description: "",
@@ -65,7 +63,6 @@ const emptyValues: EmployeeGroupFormValues = {
 
 function validate(v: EmployeeGroupFormValues): Errors {
   const e: Errors = {};
-  if (!v.code.trim()) e.code = "Code is required.";
   if (!v.name.trim()) e.name = "Name is required.";
   if (v.sortOrder.trim() && !Number.isFinite(Number(v.sortOrder))) e.sortOrder = "Sort order must be a number.";
   if (v.settings.trim()) {
@@ -118,7 +115,7 @@ export function EmployeeGroupForm({ mode, group, onSubmit, onCancel }: EmployeeG
     if (Object.keys(errs).length) return;
     setSubmitting(true);
     try {
-      await onSubmit({ ...values, code: values.code.trim(), name: values.name.trim() });
+      await onSubmit({ ...values, name: values.name.trim() });
       toast.success(mode === "create" ? "Group created successfully" : "Group updated successfully");
     } catch (err) {
       applyApiErrors(err);
@@ -134,16 +131,6 @@ export function EmployeeGroupForm({ mode, group, onSubmit, onCancel }: EmployeeG
     <form onSubmit={handleSubmit} noValidate>
       <Card padding="lg">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Code" htmlFor="grp-code" required error={errors.code}>
-            <Input
-              id="grp-code"
-              value={values.code}
-              onChange={(e) => set("code", e.target.value)}
-              placeholder="e.g. GENERAL"
-              invalid={Boolean(errors.code)}
-              disabled={submitting}
-            />
-          </FormField>
           <FormField label="Name" htmlFor="grp-name" required error={errors.name}>
             <Input
               id="grp-name"

@@ -180,9 +180,9 @@ export function apiEmployeeToEmployee(raw: unknown): Employee {
 }
 
 /**
- * Employee form → POST/PUT /employees payload. tenant_id is NOT included —
- * the BFF injects it from NEXT_PUBLIC_TENANT_ID. Password fields are only
- * included on create.
+ * Employee form → POST/PUT /employees payload. tenant_id and employee_code
+ * are NOT included — the BFF injects tenant_id and the backend generates the
+ * employee code. Password fields are only included on create.
  */
 export function employeeFormToApiPayload(
   values: EmployeeFormValues,
@@ -192,7 +192,6 @@ export function employeeFormToApiPayload(
     username: values.username.trim(),
     name: values.fullName.trim(),
     email: values.email.trim(),
-    employee_code: values.employeeCode.trim(),
     current_status: values.status,
     date_of_joining: values.joiningDate,
     attendance_enabled: values.attendanceEnabled,
@@ -233,7 +232,6 @@ export function apiEmployeeCategoryToCategory(raw: unknown): EmployeeCategory {
 
 export function employeeCategoryToApiPayload(values: EmployeeCategoryFormValues): Record<string, unknown> {
   return {
-    code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
     category_class: values.categoryClass.trim(),
     description: values.description.trim(),
@@ -289,7 +287,6 @@ export function employeeGroupToApiPayload(values: EmployeeGroupFormValues): Reco
   }
   const sortOrder = Number(values.sortOrder);
   return {
-    code: values.code.trim().toUpperCase(),
     name: values.name.trim(),
     group_type: values.groupType,
     description: values.description.trim(),

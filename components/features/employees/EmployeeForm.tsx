@@ -41,7 +41,6 @@ type Errors = Partial<Record<keyof EmployeeFormValues, string>>;
 function employeeToFormValues(e: Employee): EmployeeFormValues {
   return {
     username: e.username,
-    employeeCode: e.employeeCode,
     fullName: e.fullName,
     email: e.email,
     phone: e.phone,
@@ -64,7 +63,6 @@ function employeeToFormValues(e: Employee): EmployeeFormValues {
 
 const emptyValues: EmployeeFormValues = {
   username: "",
-  employeeCode: "",
   fullName: "",
   email: "",
   phone: "",
@@ -87,7 +85,6 @@ const emptyValues: EmployeeFormValues = {
 function validate(v: EmployeeFormValues, mode: "create" | "edit"): Errors {
   const e: Errors = {};
   if (!v.username.trim()) e.username = "Username is required.";
-  if (!v.employeeCode.trim()) e.employeeCode = "Employee code is required.";
   if (!v.fullName.trim()) e.fullName = "Full name is required.";
   if (!v.email.trim()) e.email = "Email address is required.";
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid email address.";
@@ -105,7 +102,6 @@ function validate(v: EmployeeFormValues, mode: "create" | "edit"): Errors {
 const API_ERROR_ALIASES: Record<string, keyof EmployeeFormValues> = {
   name: "fullName",
   full_name: "fullName",
-  employee_code: "employeeCode",
   password_confirmation: "passwordConfirmation",
   current_status: "status",
   date_of_joining: "joiningDate",
@@ -150,7 +146,6 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
       await onSubmit({
         ...values,
         username: values.username.trim(),
-        employeeCode: values.employeeCode.trim(),
         fullName: values.fullName.trim(),
         email: values.email.trim(),
         phone: values.phone.trim(),
@@ -188,22 +183,6 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
           <section>
             <ModalSectionLabel>Basic Information</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <ModalFieldLabel htmlFor="emp-code" required>
-                  Employee Code
-                </ModalFieldLabel>
-                <Input
-                  id="emp-code"
-                  required
-                  value={values.employeeCode}
-                  onChange={(e) => set("employeeCode", e.target.value)}
-                  placeholder="e.g. EMP001"
-                  invalid={Boolean(errors.employeeCode)}
-                  disabled={submitting}
-                  className={modalFieldCls}
-                />
-                {errors.employeeCode && <p role="alert" className="mt-1 text-xs text-danger">{errors.employeeCode}</p>}
-              </div>
               <div>
                 <ModalFieldLabel htmlFor="emp-username" required>
                   Username

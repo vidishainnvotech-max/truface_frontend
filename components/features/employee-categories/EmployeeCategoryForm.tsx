@@ -39,7 +39,6 @@ const statusOptions: SelectOption<"active" | "inactive">[] = [
 
 function categoryToFormValues(c: EmployeeCategory): EmployeeCategoryFormValues {
   return {
-    code: c.code,
     name: c.name,
     categoryClass: c.categoryClass,
     description: c.description,
@@ -52,7 +51,6 @@ function categoryToFormValues(c: EmployeeCategory): EmployeeCategoryFormValues {
 }
 
 const emptyValues: EmployeeCategoryFormValues = {
-  code: "",
   name: "",
   categoryClass: "",
   description: "",
@@ -65,7 +63,6 @@ const emptyValues: EmployeeCategoryFormValues = {
 
 function validate(v: EmployeeCategoryFormValues): Errors {
   const e: Errors = {};
-  if (!v.code.trim()) e.code = "Code is required.";
   if (!v.name.trim()) e.name = "Name is required.";
   if (!v.categoryClass.trim()) e.categoryClass = "Category class is required.";
   return e;
@@ -110,7 +107,7 @@ export function EmployeeCategoryForm({ mode, category, onSubmit, onCancel }: Emp
     if (Object.keys(errs).length) return;
     setSubmitting(true);
     try {
-      await onSubmit({ ...values, code: values.code.trim(), name: values.name.trim() });
+      await onSubmit({ ...values, name: values.name.trim() });
       toast.success(mode === "create" ? "Category created successfully" : "Category updated successfully");
     } catch (err) {
       applyApiErrors(err);
@@ -126,16 +123,6 @@ export function EmployeeCategoryForm({ mode, category, onSubmit, onCancel }: Emp
     <form onSubmit={handleSubmit} noValidate>
       <Card padding="lg">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Code" htmlFor="cat-code" required error={errors.code}>
-            <Input
-              id="cat-code"
-              value={values.code}
-              onChange={(e) => set("code", e.target.value)}
-              placeholder="e.g. GENERAL_STAFF"
-              invalid={Boolean(errors.code)}
-              disabled={submitting}
-            />
-          </FormField>
           <FormField label="Name" htmlFor="cat-name" required error={errors.name}>
             <Input
               id="cat-name"

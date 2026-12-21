@@ -30,7 +30,6 @@ export interface Employee {
 
 export interface EmployeeFormValues {
   username: string;
-  employeeCode: string;
   fullName: string;
   email: string;
   phone: string;
@@ -157,7 +156,6 @@ export interface EmployeeCategory {
 }
 
 export interface EmployeeCategoryFormValues {
-  code: string;
   name: string;
   categoryClass: string;
   description: string;
@@ -193,7 +191,6 @@ export interface EmployeeGroup {
 }
 
 export interface EmployeeGroupFormValues {
-  code: string;
   name: string;
   groupType: EmployeeGroupType;
   description: string;
