@@ -1,6 +1,16 @@
 import type { Employee, EmployeeDetails } from "@/types/employees";
 
-export const mockEmployees: Employee[] = [
+type MockEmployee = Omit<
+  Employee,
+  | "username"
+  | "employeeCode"
+  | "tenantId"
+  | "attendanceEnabled"
+  | "accessControlEnabled"
+  | "mobileAttendanceEnabled"
+>;
+
+const rawEmployees: MockEmployee[] = [
   {
     id: "TF-1002",
     fullName: "Ramesh Kumar",
@@ -275,6 +285,17 @@ export const mockEmployees: Employee[] = [
   },
 ];
 
+/** Legacy display mocks layered with the API-era employee fields. */
+export const mockEmployees: Employee[] = rawEmployees.map((e) => ({
+  ...e,
+  username: (e.email.split("@")[0] || e.id).toLowerCase(),
+  employeeCode: e.id,
+  tenantId: null,
+  attendanceEnabled: true,
+  accessControlEnabled: true,
+  mobileAttendanceEnabled: false,
+}));
+
 export function getEmployeeById(id: string): Employee | undefined {
   return mockEmployees.find((e) => e.id === id);
 }
@@ -380,10 +401,9 @@ const aaravDetails: EmployeeDetails = {
   ],
 };
 
-/** Detail panel data. Falls back to a generic template derived from the employee record. */
-export function getEmployeeDetails(id: string): EmployeeDetails | undefined {
-  const employee = getEmployeeById(id);
-  if (!employee) return undefined;
+/** Detail panel data for any employee record (API- or mock-sourced). */
+export function buildEmployeeDetails(employee: Employee): EmployeeDetails {
+  const id = employee.id;
   if (id === "TF-1001") return aaravDetails;
 
   const gate = `${employee.location === "pune-assembly" ? "Pune Assembly" : "Main"} Gate A`;

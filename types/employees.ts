@@ -1,10 +1,14 @@
 export type EmployeeType = "factory" | "field";
 export type VerificationMethod = "face" | "fingerprint" | "rfid";
 export type SecurityLevel = "two-factor" | "face" | "face-pin";
-export type EmployeeStatus = "active" | "inactive";
+export type EmployeeStatus = "active" | "inactive" | "on_leave";
 
 export interface Employee {
+  /** Employee public id (ULID) — used in API paths and route params. */
   id: string;
+  username: string;
+  employeeCode: string;
+  tenantId: number | null;
   fullName: string;
   email: string;
   phone: string;
@@ -18,10 +22,15 @@ export interface Employee {
   securityLevel: SecurityLevel;
   method: VerificationMethod;
   status: EmployeeStatus;
+  attendanceEnabled: boolean;
+  accessControlEnabled: boolean;
+  mobileAttendanceEnabled: boolean;
   lastAttendance: string;
 }
 
 export interface EmployeeFormValues {
+  username: string;
+  employeeCode: string;
   fullName: string;
   email: string;
   phone: string;
@@ -33,6 +42,13 @@ export interface EmployeeFormValues {
   shiftPattern: string;
   biometrics: { face: boolean; fingerprint: boolean; rfid: boolean };
   securityLevel: SecurityLevel;
+  status: EmployeeStatus;
+  attendanceEnabled: boolean;
+  accessControlEnabled: boolean;
+  mobileAttendanceEnabled: boolean;
+  /** Create only — never sent on update. */
+  password: string;
+  passwordConfirmation: string;
 }
 
 export type AttendanceStatus = "on-time" | "late" | "absent" | "early-departure";
@@ -117,4 +133,74 @@ export interface EmployeeDetails {
     accessRequests: number;
   };
   events: SystemEvent[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Employee Categories — /employee-categories                                  */
+/* -------------------------------------------------------------------------- */
+
+export type AccessRiskLevel = "standard" | "elevated" | "restricted";
+
+export interface EmployeeCategory {
+  /** Category public id (ULID). */
+  id: string;
+  tenantId: number | null;
+  code: string;
+  name: string;
+  categoryClass: string;
+  description: string;
+  attendanceRequired: boolean;
+  shiftEligible: boolean;
+  overtimeEligible: boolean;
+  accessRiskLevel: AccessRiskLevel;
+  status: "active" | "inactive";
+}
+
+export interface EmployeeCategoryFormValues {
+  code: string;
+  name: string;
+  categoryClass: string;
+  description: string;
+  attendanceRequired: boolean;
+  shiftEligible: boolean;
+  overtimeEligible: boolean;
+  accessRiskLevel: AccessRiskLevel;
+  status: "active" | "inactive";
+}
+
+/* -------------------------------------------------------------------------- */
+/* Employee Groups — /employee-groups                                          */
+/* -------------------------------------------------------------------------- */
+
+export type EmployeeGroupType = "general" | "department" | "project" | "shift" | "custom";
+
+export interface EmployeeGroup {
+  /** Group public id (ULID). */
+  id: string;
+  tenantId: number | null;
+  companyId: number | null;
+  parentGroupId: number | null;
+  code: string;
+  name: string;
+  groupType: EmployeeGroupType;
+  description: string;
+  externalCode: string;
+  sortOrder: number;
+  status: "active" | "inactive";
+  effectiveFrom: string;
+  effectiveTo: string;
+  settings: Record<string, unknown>;
+}
+
+export interface EmployeeGroupFormValues {
+  code: string;
+  name: string;
+  groupType: EmployeeGroupType;
+  description: string;
+  externalCode: string;
+  sortOrder: string;
+  status: "active" | "inactive";
+  effectiveFrom: string;
+  effectiveTo: string;
+  settings: string;
 }

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
@@ -16,25 +17,31 @@ import {
   SegmentedControl,
   modalFieldCls,
 } from "@/components/features/dashboard/quick-modal-ui";
+import { ApiError } from "@/lib/api/errors";
 import {
   departmentOptions,
+  employeeStatusOptions,
   locationOptions,
   securityLevelOptions,
   shiftOptions,
 } from "@/config/employee-options";
-import type { Employee, EmployeeFormValues, SecurityLevel } from "@/types/employees";
+import type { Employee, EmployeeFormValues, EmployeeStatus, SecurityLevel } from "@/types/employees";
 
 export interface EmployeeFormProps {
   mode: "create" | "edit";
   employee?: Employee;
   onSubmit: (values: EmployeeFormValues) => Promise<void> | void;
   onCancel?: () => void;
+  /** Edit only — PATCH current_status to "inactive". */
+  onDeactivate?: () => Promise<void> | void;
 }
 
 type Errors = Partial<Record<keyof EmployeeFormValues, string>>;
 
 function employeeToFormValues(e: Employee): EmployeeFormValues {
   return {
+    username: e.username,
+    employeeCode: e.employeeCode,
     fullName: e.fullName,
     email: e.email,
     phone: e.phone,
@@ -46,33 +53,68 @@ function employeeToFormValues(e: Employee): EmployeeFormValues {
     shiftPattern: e.shiftPattern,
     biometrics: { ...e.biometrics },
     securityLevel: e.securityLevel,
+    status: e.status,
+    attendanceEnabled: e.attendanceEnabled,
+    accessControlEnabled: e.accessControlEnabled,
+    mobileAttendanceEnabled: e.mobileAttendanceEnabled,
+    password: "",
+    passwordConfirmation: "",
   };
 }
 
 const emptyValues: EmployeeFormValues = {
+  username: "",
+  employeeCode: "",
   fullName: "",
   email: "",
   phone: "",
   department: "operations",
   designation: "",
-  joiningDate: "2024-10-24",
+  joiningDate: "",
   location: "pune-assembly",
   employeeType: "factory",
   shiftPattern: "general",
   biometrics: { face: true, fingerprint: true, rfid: false },
   securityLevel: "two-factor",
+  status: "active",
+  attendanceEnabled: true,
+  accessControlEnabled: true,
+  mobileAttendanceEnabled: false,
+  password: "",
+  passwordConfirmation: "",
 };
 
-function validate(v: EmployeeFormValues): Errors {
+function validate(v: EmployeeFormValues, mode: "create" | "edit"): Errors {
   const e: Errors = {};
+  if (!v.username.trim()) e.username = "Username is required.";
+  if (!v.employeeCode.trim()) e.employeeCode = "Employee code is required.";
   if (!v.fullName.trim()) e.fullName = "Full name is required.";
   if (!v.email.trim()) e.email = "Email address is required.";
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (!v.phone.trim()) e.phone = "Phone number is required.";
+  if (mode === "create") {
+    if (!v.password) e.password = "Password is required.";
+    else if (v.password.length < 8) e.password = "Password must be at least 8 characters.";
+    if (!v.passwordConfirmation) e.passwordConfirmation = "Confirm your password.";
+    else if (v.password !== v.passwordConfirmation) e.passwordConfirmation = "Passwords do not match.";
+  }
   return e;
 }
 
-export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFormProps) {
+/** Backend snake_case validation keys → form field keys. */
+const API_ERROR_ALIASES: Record<string, keyof EmployeeFormValues> = {
+  name: "fullName",
+  full_name: "fullName",
+  employee_code: "employeeCode",
+  password_confirmation: "passwordConfirmation",
+  current_status: "status",
+  date_of_joining: "joiningDate",
+  attendance_enabled: "attendanceEnabled",
+  access_control_enabled: "accessControlEnabled",
+  mobile_attendance_enabled: "mobileAttendanceEnabled",
+};
+
+export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate }: EmployeeFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [values, setValues] = React.useState<EmployeeFormValues>(
@@ -88,21 +130,34 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  const applyApiErrors = (err: unknown) => {
+    if (!(err instanceof ApiError) || !err.errors) return;
+    const mapped: Errors = {};
+    for (const [key, messages] of Object.entries(err.errors)) {
+      const target = API_ERROR_ALIASES[key] ?? (key in emptyValues ? (key as keyof EmployeeFormValues) : null);
+      if (target && messages?.length) mapped[target] = messages[0];
+    }
+    if (Object.keys(mapped).length) setErrors((prev) => ({ ...prev, ...mapped }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validate(values);
+    const errs = validate(values, mode);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSubmitting(true);
     try {
       await onSubmit({
         ...values,
+        username: values.username.trim(),
+        employeeCode: values.employeeCode.trim(),
         fullName: values.fullName.trim(),
         email: values.email.trim(),
         phone: values.phone.trim(),
       });
       toast.success(mode === "create" ? "Employee created successfully" : "Employee updated successfully");
     } catch (err) {
+      applyApiErrors(err);
       toast.error(err instanceof Error ? err.message : "Request failed. Please try again.");
     } finally {
       setSubmitting(false);
@@ -112,11 +167,15 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
   const cancel = onCancel ?? (() => router.push("/employees"));
 
   const handleDeactivate = async () => {
+    if (!onDeactivate) return;
     setDeactivating(true);
     try {
+      await onDeactivate();
       toast.success(`Employee "${employee?.fullName}" deactivated`);
       setConfirmDeactivate(false);
       router.push("/employees");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Request failed. Please try again.");
     } finally {
       setDeactivating(false);
     }
@@ -130,14 +189,36 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
             <ModalSectionLabel>Basic Information</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <ModalFieldLabel htmlFor="emp-id">Employee ID</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-code" required>
+                  Employee Code
+                </ModalFieldLabel>
                 <Input
-                  id="emp-id"
-                  value={mode === "edit" && employee ? employee.id : "Auto-generated (e.g. TF-2024-0991)"}
-                  readOnly
-                  disabled
-                  className={`${modalFieldCls} bg-surface-muted text-foreground-muted`}
+                  id="emp-code"
+                  required
+                  value={values.employeeCode}
+                  onChange={(e) => set("employeeCode", e.target.value)}
+                  placeholder="e.g. EMP001"
+                  invalid={Boolean(errors.employeeCode)}
+                  disabled={submitting}
+                  className={modalFieldCls}
                 />
+                {errors.employeeCode && <p role="alert" className="mt-1 text-xs text-danger">{errors.employeeCode}</p>}
+              </div>
+              <div>
+                <ModalFieldLabel htmlFor="emp-username" required>
+                  Username
+                </ModalFieldLabel>
+                <Input
+                  id="emp-username"
+                  required
+                  value={values.username}
+                  onChange={(e) => set("username", e.target.value)}
+                  placeholder="e.g. emp001"
+                  invalid={Boolean(errors.username)}
+                  disabled={submitting}
+                  className={modalFieldCls}
+                />
+                {errors.username && <p role="alert" className="mt-1 text-xs text-danger">{errors.username}</p>}
               </div>
               <div>
                 <ModalFieldLabel htmlFor="emp-name" required>
@@ -191,6 +272,50 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
               </div>
             </div>
           </section>
+
+          {mode === "create" && (
+            <section>
+              <ModalSectionLabel>Account Security</ModalSectionLabel>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <ModalFieldLabel htmlFor="emp-password" required>
+                    Password
+                  </ModalFieldLabel>
+                  <Input
+                    id="emp-password"
+                    type="password"
+                    required
+                    value={values.password}
+                    onChange={(e) => set("password", e.target.value)}
+                    placeholder="Min. 8 characters"
+                    invalid={Boolean(errors.password)}
+                    disabled={submitting}
+                    className={modalFieldCls}
+                  />
+                  {errors.password && <p role="alert" className="mt-1 text-xs text-danger">{errors.password}</p>}
+                </div>
+                <div>
+                  <ModalFieldLabel htmlFor="emp-password-confirm" required>
+                    Confirm Password
+                  </ModalFieldLabel>
+                  <Input
+                    id="emp-password-confirm"
+                    type="password"
+                    required
+                    value={values.passwordConfirmation}
+                    onChange={(e) => set("passwordConfirmation", e.target.value)}
+                    placeholder="Re-enter password"
+                    invalid={Boolean(errors.passwordConfirmation)}
+                    disabled={submitting}
+                    className={modalFieldCls}
+                  />
+                  {errors.passwordConfirmation && (
+                    <p role="alert" className="mt-1 text-xs text-danger">{errors.passwordConfirmation}</p>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
 
           <section>
             <ModalSectionLabel>Employment Details</ModalSectionLabel>
@@ -265,6 +390,48 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel }: EmployeeFor
                   onChange={(v) => set("shiftPattern", v)}
                   disabled={submitting}
                   className={modalFieldCls}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <ModalSectionLabel>Status &amp; Access Flags</ModalSectionLabel>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <ModalFieldLabel htmlFor="emp-status" required>
+                  Current Status
+                </ModalFieldLabel>
+                <Select<EmployeeStatus>
+                  id="emp-status"
+                  options={employeeStatusOptions}
+                  value={values.status}
+                  onChange={(v) => set("status", v)}
+                  disabled={submitting}
+                  className={modalFieldCls}
+                />
+              </div>
+              <div className="space-y-3 pt-1">
+                <Switch
+                  checked={values.attendanceEnabled}
+                  onChange={(checked) => set("attendanceEnabled", checked)}
+                  disabled={submitting}
+                  label="Attendance enabled"
+                  description="Allow this employee to record attendance"
+                />
+                <Switch
+                  checked={values.accessControlEnabled}
+                  onChange={(checked) => set("accessControlEnabled", checked)}
+                  disabled={submitting}
+                  label="Access control enabled"
+                  description="Allow door / gate access via verification"
+                />
+                <Switch
+                  checked={values.mobileAttendanceEnabled}
+                  onChange={(checked) => set("mobileAttendanceEnabled", checked)}
+                  disabled={submitting}
+                  label="Mobile attendance enabled"
+                  description="Allow check-in from the mobile app"
                 />
               </div>
             </div>

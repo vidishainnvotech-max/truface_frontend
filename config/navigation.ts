@@ -22,7 +22,7 @@ export const navigation: NavSection[] = [
   {
     items: [
       { label: "Dashboard", href: "/admin-dashboard", icon: LayoutDashboard },
-      { label: "Employees", href: "/employees", icon: Users },
+      { label: "Employees", href: "/employees", icon: Users, children: [{ label: "Categories", href: "/employee-categories" }, { label: "Groups", href: "/employee-groups" }] },
       { label: "Locations", href: "/locations", icon: MapPin },
       { label: "Devices", href: "/devices", icon: MonitorSmartphone },
       { label: "Attendance", href: "/attendance", icon: CalendarCheck, children: [{ label: "Live Feed", href: "/attendance/live" }, { label: "Records", href: "/attendance/records" }] },

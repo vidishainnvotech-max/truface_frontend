@@ -1,39 +1,8 @@
 import * as React from "react";
 import { ApiError } from "./errors";
+import { request } from "./request";
 import { apiTenantToTenant, tenantFormToApiPayload } from "./mappers";
 import type { Tenant, TenantAdminFormValues, TenantFormValues } from "@/types/tenants";
-
-interface ErrorBody {
-  message?: string;
-  errors?: Record<string, string[]>;
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-
-  if (res.status === 401) {
-    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-      window.location.href = "/login";
-    }
-    throw new ApiError("Session expired. Please sign in again.", 401);
-  }
-
-  let body: unknown = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
-
-  if (!res.ok) {
-    const errBody = (body ?? {}) as ErrorBody;
-    throw new ApiError(errBody.message || `Request failed (${res.status})`, res.status, errBody.errors);
-  }
-  return body as T;
-}
 
 export async function listTenants(): Promise<{ tenants: Tenant[]; total: number }> {
   const body = await request<{ data?: unknown; total?: number }>("/api/tenants");

@@ -12,19 +12,33 @@ import {
   EmployeesHeaderActions,
   EmployeesGlobalSearch,
 } from "@/components/features/employees";
-import { getEmployeeById } from "@/lib/mock-employees";
+import { patchEmployee, updateEmployee, useEmployee } from "@/lib/api/employees";
+import type { EmployeeFormValues } from "@/types/employees";
 
 function EditEmployeeContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const employee = getEmployeeById(params.id);
+  const { employee, loading, notFound, error } = useEmployee(params.id);
 
-  const handleSubmit = async () => {
-    // Mock update — wire to API later.
+  const handleSubmit = async (values: EmployeeFormValues) => {
+    await updateEmployee(params.id, values);
     router.push("/employees");
+    router.refresh();
   };
 
-  if (!employee) {
+  const handleDeactivate = async () => {
+    await patchEmployee(params.id, { current_status: "inactive" });
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface-muted">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-secondary" />
+      </div>
+    );
+  }
+
+  if (notFound || !employee || error) {
     return (
       <DashboardLayout
         guarded={false}
@@ -34,8 +48,8 @@ function EditEmployeeContent() {
         className="space-y-5 pb-4"
       >
         <EmptyState
-          title="Employee not found"
-          description={`No employee exists with ID "${params.id}". It may have been removed.`}
+          title={error ? "Failed to load employee" : "Employee not found"}
+          description={error ?? `No employee exists with ID "${params.id}". It may have been removed.`}
           action={
             <Button leftIcon={<ArrowLeft className="h-4 w-4" />} href="/employees">
               Back to Employees
@@ -52,7 +66,7 @@ function EditEmployeeContent() {
       header={
         <EmployeesPageTitle
           title="Edit Employee"
-          subtitle={`Editing profile for: ${employee.fullName} • ID: ${employee.id}`}
+          subtitle={`Editing profile for: ${employee.fullName} • ${employee.employeeCode || employee.id}`}
         />
       }
       headerActions={<EmployeesHeaderActions />}
@@ -60,7 +74,12 @@ function EditEmployeeContent() {
       className="space-y-5 pb-4"
     >
       <EmployeesGlobalSearch />
-      <EmployeeForm mode="edit" employee={employee} onSubmit={handleSubmit} />
+      <EmployeeForm
+        mode="edit"
+        employee={employee}
+        onSubmit={handleSubmit}
+        onDeactivate={handleDeactivate}
+      />
     </DashboardLayout>
   );
 }

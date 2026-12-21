@@ -71,7 +71,8 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
       const deptLabel = (departmentLabels[e.department] ?? e.department).toLowerCase();
       return (
         (!q ||
-          e.id.toLowerCase().includes(q) ||
+          (e.employeeCode || e.id).toLowerCase().includes(q) ||
+          e.username.toLowerCase().includes(q) ||
           e.fullName.toLowerCase().includes(q) ||
           deptLabel.includes(q)) &&
         (location === "all" || e.location === location) &&
@@ -99,7 +100,9 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
       header: "Employee ID",
       sortable: true,
       width: "110px",
-      render: (e) => <span className="font-mono text-[13px] font-semibold text-foreground">{e.id}</span>,
+      render: (e) => (
+        <span className="font-mono text-[13px] font-semibold text-foreground">{e.employeeCode || e.id}</span>
+      ),
     },
     {
       key: "fullName",
@@ -151,7 +154,10 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
       key: "status",
       header: "Status",
       render: (e) => (
-        <Badge tone={e.status === "active" ? "success" : "danger"} variant="text">
+        <Badge
+          tone={e.status === "active" ? "success" : e.status === "on_leave" ? "warning" : "danger"}
+          variant="text"
+        >
           {employeeStatusLabels[e.status]}
         </Badge>
       ),
@@ -191,6 +197,8 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
       await onDelete(target);
       toast.success(`Employee "${target.fullName}" deleted`);
       setPendingDelete(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete employee.");
     } finally {
       setDeleting(false);
     }
@@ -299,7 +307,7 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
         tone="danger"
         title={`Delete ${pendingDelete?.fullName ?? "employee"}?`}
         description="This permanently removes the employee profile, biometric enrolments and attendance history. This action cannot be undone."
-        confirmText={pendingDelete?.id}
+        confirmText={pendingDelete?.employeeCode || pendingDelete?.id}
         confirmLabel="Delete employee"
       />
     </>

@@ -169,3 +169,14 @@ export async function resolveTenantNumericId(token: string, tenantPublicId: stri
   if (typeof id === "number" && Number.isFinite(id)) return id;
   return null;
 }
+
+/**
+ * Numeric tenant id configured for the employee-domain APIs
+ * (employees, employee-categories, employee-groups). Null when unset/invalid.
+ */
+export function configuredTenantId(): number | null {
+  const raw = process.env.NEXT_PUBLIC_TENANT_ID;
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}

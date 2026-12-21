@@ -15,7 +15,7 @@ import { AttendanceLogsTab } from "./details/AttendanceLogsTab";
 import { VerificationSetupTab } from "./details/VerificationSetupTab";
 import { LocationMapTab } from "./details/LocationMapTab";
 import { SystemActivityTab } from "./details/SystemActivityTab";
-import { departmentLabels, locationLabels } from "@/config/employee-options";
+import { departmentLabels, employeeStatusLabels, locationLabels } from "@/config/employee-options";
 import type { Employee, EmployeeDetails } from "@/types/employees";
 
 const TAB_LABELS: Record<string, string> = {
@@ -61,14 +61,20 @@ export function EmployeeDetailsPanel({ employee, details }: EmployeeDetailsPanel
               <Badge tone="info" variant="soft">
                 {employee.employeeType === "factory" ? "Factory Staff" : "Field Staff"}
               </Badge>
-              <Badge tone={employee.status === "active" ? "success" : "danger"} variant="soft" dot>
-                {employee.status === "active" ? "Active" : "Inactive"}
+              <Badge
+                tone={employee.status === "active" ? "success" : employee.status === "on_leave" ? "warning" : "danger"}
+                variant="soft"
+                dot
+              >
+                {employeeStatusLabels[employee.status]}
               </Badge>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-foreground-muted">Employee ID</p>
-                <p className="mt-0.5 text-sm font-semibold text-foreground">{employee.id}</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                  {employee.employeeCode || employee.id}
+                </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-foreground-muted">Department</p>

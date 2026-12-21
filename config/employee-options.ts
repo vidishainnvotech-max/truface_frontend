@@ -74,9 +74,11 @@ export const employeeTypeLabels: Record<EmployeeType, string> = {
 export const employeeStatusOptions: SelectOption<EmployeeStatus>[] = [
   { label: "Active", value: "active" },
   { label: "Inactive", value: "inactive" },
+  { label: "On Leave", value: "on_leave" },
 ];
 
 export const employeeStatusLabels: Record<EmployeeStatus, string> = {
   active: "Active",
   inactive: "Inactive",
+  on_leave: "On Leave",
 };
