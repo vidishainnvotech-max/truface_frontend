@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, type InputProps } from "@/components/ui/Input";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { useAuth } from "@/context/auth-context";
 import { authButtonClass, authFieldClass } from "./AuthSplitLayout";
 
 function PasswordInput(props: InputProps) {
@@ -31,12 +32,26 @@ function PasswordInput(props: InputProps) {
 
 export function LoginForm() {
   const router = useRouter();
+  const { login } = useAuth();
   const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const identifier = String(data.get("email") ?? "").trim();
+    const password = String(data.get("password") ?? "");
+
     setSubmitting(true);
-    router.push("/admin-dashboard");
+    setError(null);
+    try {
+      await login(identifier, password);
+      router.push("/admin-dashboard");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Invalid email or password");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -85,6 +100,12 @@ export function LoginForm() {
             Forgot Password?
           </Link>
         </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
 
         <Button type="submit" className={authButtonClass} loading={submitting}>
           Log In
