@@ -19,6 +19,12 @@ import {
   modalFieldCls,
 } from "@/components/features/dashboard/quick-modal-ui";
 import { ApiError } from "@/lib/api/errors";
+import { useAuth } from "@/context/auth-context";
+import { listEmployeeCategories } from "@/lib/api/employee-categories";
+import { listEmployeeGroups } from "@/lib/api/employee-groups";
+import { listDepartments } from "@/lib/api/departments";
+import { listLocations } from "@/lib/api/locations";
+import type { SelectOption } from "@/types/ui";
 import {
   departmentOptions,
   employeeStatusOptions,
@@ -57,6 +63,8 @@ function employeeToFormValues(e: Employee): EmployeeFormValues {
     attendanceEnabled: e.attendanceEnabled,
     accessControlEnabled: e.accessControlEnabled,
     mobileAttendanceEnabled: e.mobileAttendanceEnabled,
+    categoryId: e.categoryId ?? "",
+    groupId: e.groupId ?? "",
     password: "",
     passwordConfirmation: "",
   };
@@ -80,6 +88,8 @@ const emptyValues: EmployeeFormValues = {
   attendanceEnabled: true,
   accessControlEnabled: true,
   mobileAttendanceEnabled: false,
+  categoryId: "",
+  groupId: "",
   password: "",
   passwordConfirmation: "",
 };
@@ -145,11 +155,67 @@ const API_ERROR_ALIASES: Record<string, keyof EmployeeFormValues> = {
   attendance_enabled: "attendanceEnabled",
   access_control_enabled: "accessControlEnabled",
   mobile_attendance_enabled: "mobileAttendanceEnabled",
+  employee_category_id: "categoryId",
+  employee_group_id: "groupId",
 };
 
 export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate }: EmployeeFormProps) {
   const router = useRouter();
   const toast = useToast();
+  const { user } = useAuth();
+  // Fetched dropdown options. Departments/locations start from the static
+  // config lists and are replaced by the tenant API lists when available.
+  const [categoryOptions, setCategoryOptions] = React.useState<SelectOption[]>([]);
+  const [groupOptions, setGroupOptions] = React.useState<SelectOption[]>([]);
+  const [departmentOpts, setDepartmentOpts] = React.useState<SelectOption[]>(departmentOptions);
+  const [locationOpts, setLocationOpts] = React.useState<SelectOption[]>(locationOptions);
+
+  const envTenant = Number(process.env.NEXT_PUBLIC_TENANT_ID);
+  const tenantNumericId =
+    user?.tenant_id ?? user?.tenantId ?? (Number.isFinite(envTenant) && envTenant > 0 ? envTenant : null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    listEmployeeCategories()
+      .then(({ categories }) => {
+        if (!cancelled)
+          setCategoryOptions(
+            categories.map((c) => ({ label: c.code ? `${c.code} · ${c.name}` : c.name, value: c.id }))
+          );
+      })
+      .catch(() => {});
+    listEmployeeGroups()
+      .then(({ groups }) => {
+        if (!cancelled) setGroupOptions(groups.map((g) => ({ label: g.code ? `${g.code} · ${g.name}` : g.name, value: g.id })));
+      })
+      .catch(() => {});
+    listDepartments("", tenantNumericId)
+      .then((rows) => {
+        if (cancelled || rows.length === 0) return;
+        setDepartmentOpts(
+          rows.map((r) => {
+            const name = String(r.name ?? r.code ?? "");
+            return { label: String(r.code ?? "") ? `${String(r.code)} · ${name}` : name, value: name };
+          }).filter((o) => o.value)
+        );
+      })
+      .catch(() => {});
+    listLocations("", tenantNumericId)
+      .then((rows) => {
+        if (cancelled || rows.length === 0) return;
+        setLocationOpts(
+          rows.map((r) => {
+            const name = String(r.name ?? r.code ?? "");
+            return { label: String(r.code ?? "") ? `${String(r.code)} · ${name}` : name, value: name };
+          }).filter((o) => o.value)
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantNumericId]);
   const [values, setValues] = React.useState<EmployeeFormValues>(
     mode === "edit" && employee ? employeeToFormValues(employee) : emptyValues
   );
@@ -197,6 +263,21 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
   };
 
   const cancel = onCancel ?? (() => router.push("/employees"));
+
+  // Keep the current value selectable even when it is not in the fetched list
+  // (e.g. an archived category, or a legacy slug from older records).
+  const withCurrent = (opts: SelectOption[], current: string, label?: string): SelectOption[] =>
+    current && !opts.some((o) => o.value === current)
+      ? [{ label: label || current, value: current }, ...opts]
+      : opts;
+  const categorySelectOptions: SelectOption[] = [
+    { label: "None", value: "" },
+    ...withCurrent(categoryOptions, values.categoryId, employee?.categoryName),
+  ];
+  const groupSelectOptions: SelectOption[] = [
+    { label: "None", value: "" },
+    ...withCurrent(groupOptions, values.groupId, employee?.groupName),
+  ];
 
   const handleDeactivate = async () => {
     if (!onDeactivate) return;
@@ -338,7 +419,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                 <ModalFieldLabel htmlFor="emp-department" required>Department</ModalFieldLabel>
                 <Select
                   id="emp-department"
-                  options={departmentOptions}
+                  options={withCurrent(departmentOpts, values.department)}
                   value={values.department}
                   onChange={(v) => set("department", v)}
                   disabled={submitting}
@@ -375,13 +456,43 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
           </section>
 
           <section>
+            <ModalSectionLabel>Category &amp; Group</ModalSectionLabel>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <ModalFieldLabel htmlFor="emp-category">Employee Category</ModalFieldLabel>
+                <Select
+                  id="emp-category"
+                  options={categorySelectOptions}
+                  value={values.categoryId}
+                  onChange={(v) => set("categoryId", v)}
+                  disabled={submitting}
+                  className={modalFieldCls}
+                />
+                {errors.categoryId && <p role="alert" className="mt-1 text-xs text-danger">{errors.categoryId}</p>}
+              </div>
+              <div>
+                <ModalFieldLabel htmlFor="emp-group">Employee Group</ModalFieldLabel>
+                <Select
+                  id="emp-group"
+                  options={groupSelectOptions}
+                  value={values.groupId}
+                  onChange={(v) => set("groupId", v)}
+                  disabled={submitting}
+                  className={modalFieldCls}
+                />
+                {errors.groupId && <p role="alert" className="mt-1 text-xs text-danger">{errors.groupId}</p>}
+              </div>
+            </div>
+          </section>
+
+          <section>
             <ModalSectionLabel>Assignment &amp; Deployment</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <ModalFieldLabel htmlFor="emp-location" required>Primary Location</ModalFieldLabel>
                 <Select
                   id="emp-location"
-                  options={locationOptions}
+                  options={withCurrent(locationOpts, values.location)}
                   value={values.location}
                   onChange={(v) => set("location", v)}
                   disabled={submitting}

@@ -10,13 +10,17 @@ import {
   DevicesHeaderActions,
   DevicesGlobalSearch,
 } from "@/components/features/devices";
+import { createDevice } from "@/lib/api/devices";
+import { useToast } from "@/components/ui/Toast";
 import type { DeviceFormValues } from "@/types/devices";
 
 export default function RegisterDevicePage() {
   const router = useRouter();
+  const toast = useToast();
 
-  const handleSubmit = async (_values: DeviceFormValues) => {
-    // Mock register — wire to API later.
+  const handleSubmit = async (values: DeviceFormValues) => {
+    const device = await createDevice(values);
+    toast.success(`Device "${device.name}" registered successfully`);
     router.push("/devices");
   };
 

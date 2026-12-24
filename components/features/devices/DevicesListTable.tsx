@@ -44,12 +44,7 @@ const statusOptions: { label: string; value: StatusFilter }[] = [
   { label: "Offline", value: "offline" },
 ];
 
-const locationOptions = [
-  { label: "All", value: "all" },
-  { label: "Pune Assembly Line", value: "Pune Assembly Line" },
-  { label: "Chennai Hub", value: "Chennai Hub" },
-  { label: "Mumbai HQ", value: "Mumbai HQ" },
-];
+// Location filter options are derived from the loaded devices (see component).
 
 export interface DevicesListTableProps {
   devices: DeviceListItem[];
@@ -68,6 +63,11 @@ export function DevicesListTable({ devices, loading, pageSize = 8, onDelete }: D
   const [page, setPage] = React.useState(1);
   const [pendingDelete, setPendingDelete] = React.useState<DeviceListItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+
+  const locationOptions = React.useMemo(() => {
+    const uniq = [...new Set(devices.map((d) => d.location).filter(Boolean))].sort();
+    return [{ label: "All", value: "all" }, ...uniq.map((v) => ({ label: v, value: v }))];
+  }, [devices]);
 
   const hasFilters = search !== "" || location !== "all" || type !== "all" || status !== "all";
 

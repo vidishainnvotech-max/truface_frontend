@@ -16,7 +16,15 @@ import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { FormField } from "@/components/common/Form";
 import { SettingRow } from "@/components/common/SettingRow";
+import { ApiError } from "@/lib/api/errors";
+import { listTenants } from "@/lib/api/tenants";
+import { listCompanies } from "@/lib/api/companies";
+import { listLocations } from "@/lib/api/locations";
+import { listGates } from "@/lib/api/gates";
 import type { AuthenticationMode, ConnectionType, DeviceFormValues, DeviceType } from "@/types/devices";
+import type { Tenant } from "@/types/tenants";
+import type { OrgRow } from "@/types/organization";
+import type { SelectOption } from "@/types/ui";
 
 export interface DeviceFormProps {
   mode: "create" | "edit";
@@ -32,7 +40,9 @@ const emptyValues: DeviceFormValues = {
   deviceType: "facial-reader",
   model: "",
   tenantId: "",
+  companyId: "",
   location: "",
+  gateId: "",
   floor: "",
   ipAddress: "",
   macAddress: "",
@@ -59,25 +69,135 @@ function validate(v: DeviceFormValues): Errors {
   return e;
 }
 
+/** Org API rows → select options (value = public_id, falling back to id). */
+function orgRowOptions(rows: OrgRow[]): SelectOption[] {
+  return rows.map((r) => {
+    const name = String(r.name ?? r.code ?? "");
+    const code = r.code ? String(r.code) : "";
+    return {
+      label: code && name ? `${code} · ${name}` : name || String(r.public_id ?? r.id ?? ""),
+      value: String(r.public_id ?? r.id ?? ""),
+    };
+  }).filter((o) => o.value);
+}
+
+/** Backend snake_case validation keys → form field keys. */
+const API_ERROR_ALIASES: Record<string, keyof DeviceFormValues> = {
+  device_code: "serial",
+  device_name: "name",
+  serial_number: "serial",
+  tenant_id: "tenantId",
+  tenant_public_id: "tenantId",
+  company_id: "companyId",
+  location_id: "location",
+  gate_id: "gateId",
+};
+
 export function DeviceForm({ mode, initialValues, onSubmit, onCancel, submitLabel }: DeviceFormProps) {
   const router = useRouter();
   const [values, setValues] = React.useState<DeviceFormValues>({ ...emptyValues, ...initialValues });
   const [errors, setErrors] = React.useState<Errors>({});
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  // Real assignment lists (super-admin pattern). Static tenant options remain
+  // as the fallback when the tenants API is unavailable.
+  const [tenants, setTenants] = React.useState<Tenant[]>([]);
+  const [companyOpts, setCompanyOpts] = React.useState<SelectOption[]>([]);
+  const [locationOpts, setLocationOpts] = React.useState<SelectOption[]>([]);
+  const [gateOpts, setGateOpts] = React.useState<SelectOption[]>([]);
 
   const set = <K extends keyof DeviceFormValues>(key: K, value: DeviceFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  React.useEffect(() => {
+    let cancelled = false;
+    listTenants()
+      .then(({ tenants: rows }) => {
+        if (!cancelled) setTenants(rows);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!values.tenantId) return;
+    let cancelled = false;
+    const tenant = tenants.find((t) => t.id === values.tenantId);
+    const publicId = tenant ? tenant.id : "";
+    const numericId = tenant?.numericId ?? (/^\d+$/.test(values.tenantId) ? Number(values.tenantId) : null);
+    listCompanies(publicId, numericId)
+      .then((rows) => {
+        if (!cancelled) setCompanyOpts(orgRowOptions(rows));
+      })
+      .catch(() => {});
+    listLocations(publicId, numericId)
+      .then((rows) => {
+        if (!cancelled) setLocationOpts(orgRowOptions(rows));
+      })
+      .catch(() => {});
+    listGates(publicId, numericId)
+      .then((rows) => {
+        if (!cancelled) setGateOpts(orgRowOptions(rows));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values.tenantId, tenants]);
+
+  const onTenantChange = (v: string) => {
+    set("tenantId", v);
+    set("companyId", "");
+    set("location", "");
+    set("gateId", "");
+    setCompanyOpts([]);
+    setLocationOpts([]);
+    setGateOpts([]);
+  };
+
+  // Keep the current value selectable even when it is not in the fetched list
+  // (legacy mock tenant codes, numeric ids stored on existing rows, etc.).
+  const withCurrent = (opts: SelectOption[], current: string): SelectOption[] =>
+    current && !opts.some((o) => o.value === current) ? [{ label: current, value: current }, ...opts] : opts;
+
+  const tenantSelectOptions: SelectOption[] =
+    tenants.length > 0
+      ? [{ label: "Select tenant", value: "" }, ...tenants.map((t) => ({ label: t.name, value: t.id }))]
+      : [{ label: "Select tenant", value: "" }, ...tenantOptions];
+  const companySelectOptions: SelectOption[] = [
+    { label: "None", value: "" },
+    ...withCurrent(companyOpts, values.companyId),
+  ];
+  const locationSelectOptions: SelectOption[] = [
+    { label: "Select location", value: "" },
+    ...withCurrent(locationOpts, values.location),
+  ];
+  const gateSelectOptions: SelectOption[] = [{ label: "None", value: "" }, ...withCurrent(gateOpts, values.gateId)];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs = validate(values);
     setErrors(errs);
+    setFormError(null);
     if (Object.keys(errs).length) return;
     setSubmitting(true);
     try {
       await onSubmit(values);
+    } catch (err) {
+      if (err instanceof ApiError && err.errors) {
+        const mapped: Errors = {};
+        for (const [key, messages] of Object.entries(err.errors)) {
+          const target = API_ERROR_ALIASES[key] ?? (key in values ? (key as keyof DeviceFormValues) : null);
+          if (target && messages?.length) mapped[target] = messages[0];
+        }
+        if (Object.keys(mapped).length) setErrors((prev) => ({ ...prev, ...mapped }));
+      }
+      setFormError(err instanceof Error ? err.message : "Failed to save device. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -87,6 +207,11 @@ export function DeviceForm({ mode, initialValues, onSubmit, onCancel, submitLabe
 
   return (
     <form onSubmit={handleSubmit} noValidate>
+      {formError && (
+        <p role="alert" className="mb-5 rounded-lg border border-danger/30 bg-danger-bg px-4 py-3 text-sm text-danger">
+          {formError}
+        </p>
+      )}
       <div className="space-y-6">
         {/* Section 1: Device Hardware Details */}
         <Card padding="lg">
@@ -154,18 +279,35 @@ export function DeviceForm({ mode, initialValues, onSubmit, onCancel, submitLabe
               <Select
                 id="tenantId"
                 value={values.tenantId}
-                options={[{ label: "Select tenant", value: "" }, ...tenantOptions]}
-                onChange={(v) => set("tenantId", v)}
+                options={withCurrent(tenantSelectOptions, values.tenantId)}
+                onChange={onTenantChange}
+              />
+            </FormField>
+
+            <FormField label="Company" htmlFor="companyId" error={errors.companyId}>
+              <Select
+                id="companyId"
+                value={values.companyId}
+                options={companySelectOptions}
+                onChange={(v) => set("companyId", v)}
               />
             </FormField>
 
             <FormField label="Physical Location" htmlFor="location" required error={errors.location}>
-              <Input
+              <Select
                 id="location"
                 value={values.location}
-                onChange={(e) => set("location", e.target.value)}
-                placeholder="e.g. Ground Floor Gate A"
-                invalid={Boolean(errors.location)}
+                options={locationSelectOptions}
+                onChange={(v) => set("location", v)}
+              />
+            </FormField>
+
+            <FormField label="Gate" htmlFor="gateId" error={errors.gateId}>
+              <Select
+                id="gateId"
+                value={values.gateId}
+                options={gateSelectOptions}
+                onChange={(v) => set("gateId", v)}
               />
             </FormField>
 

@@ -12,15 +12,26 @@ import {
   DevicesHeaderActions,
   DevicesGlobalSearch,
 } from "@/components/features/devices";
-import { getDeviceListItem } from "@/lib/mock-devices";
+import { updateDevice, useDevice } from "@/lib/api/devices";
+import { deviceToDeviceFormValues } from "@/lib/api/mappers";
+import { useToast } from "@/components/ui/Toast";
 import type { DeviceFormValues } from "@/types/devices";
 
 function EditDeviceContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const device = getDeviceListItem(params.id);
+  const toast = useToast();
+  const { device, loading, notFound, error, reload } = useDevice(params.id);
 
-  if (!device) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface-muted">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-secondary" />
+      </div>
+    );
+  }
+
+  if (notFound || !device) {
     return (
       <DashboardLayout
         guarded={false}
@@ -32,19 +43,26 @@ function EditDeviceContent() {
       >
         <EmptyState
           title="Device not found"
-          description={`No device exists with ID "${params.id}". It may have been removed.`}
+          description={error ?? `No device exists with ID "${params.id}". It may have been removed.`}
           action={
-            <Button leftIcon={<ArrowLeft className="h-4 w-4" />} href="/devices">
-              Back to Devices
-            </Button>
+            error ? (
+              <Button variant="secondary" onClick={reload}>
+                Retry
+              </Button>
+            ) : (
+              <Button leftIcon={<ArrowLeft className="h-4 w-4" />} href="/devices">
+                Back to Devices
+              </Button>
+            )
           }
         />
       </DashboardLayout>
     );
   }
 
-  const handleSubmit = async (_values: DeviceFormValues) => {
-    // Mock update — wire to API later.
+  const handleSubmit = async (values: DeviceFormValues) => {
+    await updateDevice(device.id, values);
+    toast.success(`Device "${device.name}" updated successfully`);
     router.push(`/devices/${device.id}`);
   };
 
@@ -69,26 +87,7 @@ function EditDeviceContent() {
       <DevicesGlobalSearch />
       <DeviceForm
         mode="edit"
-        initialValues={{
-          serial: device.serial,
-          name: device.name,
-          deviceType: "facial-reader",
-          model: device.serial,
-          tenantId: "TF001",
-          location: device.location,
-          floor: "Ground Floor",
-          ipAddress: "192.168.1.101",
-          macAddress: device.serial,
-          connectionType: "ethernet",
-          httpEndpoint: "https://api.trueface.in/v1",
-          deviceSecretKey: "sk_live_abc123def456",
-          apiEndpoint: "https://api.trueface.in/v2/devices",
-          syncInterval: 15,
-          authenticationMode: "hybrid-local-cloud",
-          storageCapacity: "8GB/32GB",
-          heartbeatMonitoring: true,
-          autoFirmwareUpdate: true,
-        }}
+        initialValues={deviceToDeviceFormValues(device)}
         onSubmit={handleSubmit}
         onCancel={() => router.push(`/devices/${device.id}`)}
       />

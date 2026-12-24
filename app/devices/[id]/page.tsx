@@ -11,13 +11,22 @@ import {
   DevicesPageTitle,
   DevicesHeaderActions,
 } from "@/components/features/devices";
-import { getDeviceListItem } from "@/lib/mock-devices";
+import { useDevice } from "@/lib/api/devices";
+import { deviceToListItem } from "@/lib/api/mappers";
 
 function DeviceDetailContent() {
   const params = useParams<{ id: string }>();
-  const device = getDeviceListItem(params.id);
+  const { device, loading, notFound, error, reload } = useDevice(params.id);
 
-  if (!device) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface-muted">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-secondary" />
+      </div>
+    );
+  }
+
+  if (notFound || !device) {
     return (
       <DashboardLayout
         guarded={false}
@@ -29,18 +38,24 @@ function DeviceDetailContent() {
       >
         <EmptyState
           title="Device not found"
-          description={`No device exists with ID "${params.id}". It may have been removed.`}
+          description={error ?? `No device exists with ID "${params.id}". It may have been removed.`}
           action={
-            <Button leftIcon={<ArrowLeft className="h-4 w-4" />} href="/devices">
-              Back to Devices
-            </Button>
+            error ? (
+              <Button variant="secondary" onClick={reload}>
+                Retry
+              </Button>
+            ) : (
+              <Button leftIcon={<ArrowLeft className="h-4 w-4" />} href="/devices">
+                Back to Devices
+              </Button>
+            )
           }
         />
       </DashboardLayout>
     );
   }
 
-  return <DeviceDetailsPanel device={device} />;
+  return <DeviceDetailsPanel device={deviceToListItem(device)} />;
 }
 
 export default function DeviceDetailPage() {

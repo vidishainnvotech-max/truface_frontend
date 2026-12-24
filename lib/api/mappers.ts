@@ -14,6 +14,16 @@ import type {
   SecurityLevel,
   VerificationMethod,
 } from "@/types/employees";
+import type {
+  AuthenticationMode,
+  ConnectionType,
+  Device,
+  DeviceFormValues,
+  DeviceListItem,
+  DeviceListStatus,
+  DeviceScanMode,
+  DeviceType,
+} from "@/types/devices";
 
 const KNOWN_ISOLATION: IsolationMode[] = ["shared", "dedicated", "shared-cluster", "dedicated-db", "dedicated-cluster"];
 const KNOWN_STATUS: Status[] = ["active", "inactive", "suspended"];
@@ -141,6 +151,43 @@ function pickStr(r: Record<string, unknown>, ...keys: string[]): string {
   return "";
 }
 
+/**
+ * Tolerant ref reader for category/group links on an employee row: accepts
+ * flat ids (`employee_category_id`, `category_id`, …), flat names, or nested
+ * objects (`employee_category: { public_id, name }`). The backend contract
+ * is unconfirmed, so every plausible spelling is honoured on read.
+ */
+function pickRefId(r: Record<string, unknown>, ...keys: string[]): string | null {
+  for (const key of keys) {
+    const v = r[key];
+    if (typeof v === "string" && v) return v;
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
+    if (v && typeof v === "object") {
+      const nested = v as Record<string, unknown>;
+      const nid = nested.public_id ?? nested.id;
+      if (typeof nid === "string" && nid) return nid;
+      if (typeof nid === "number" && Number.isFinite(nid)) return String(nid);
+    }
+  }
+  return null;
+}
+
+function pickRefName(r: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const v = r[key];
+    if (typeof v === "string" && v) return v;
+    if (v && typeof v === "object") {
+      const nested = v as Record<string, unknown>;
+      for (const nk of ["name", "code", "public_id", "id"]) {
+        const nv = nested[nk];
+        if (typeof nv === "string" && nv) return nv;
+        if (typeof nv === "number" && Number.isFinite(nv)) return String(nv);
+      }
+    }
+  }
+  return "";
+}
+
 /** Backend employee row → UI Employee. Tolerant of missing display-only fields. */
 export function apiEmployeeToEmployee(raw: unknown): Employee {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -176,6 +223,10 @@ export function apiEmployeeToEmployee(raw: unknown): Employee {
     accessControlEnabled: bool(r.access_control_enabled, true),
     mobileAttendanceEnabled: bool(r.mobile_attendance_enabled, false),
     lastAttendance: pickStr(r, "last_attendance") || "—",
+    categoryId: pickRefId(r, "employee_category_id", "category_id", "employee_category", "category"),
+    categoryName: pickRefName(r, "employee_category_name", "category_name", "employee_category", "category"),
+    groupId: pickRefId(r, "employee_group_id", "group_id", "employee_group", "group"),
+    groupName: pickRefName(r, "employee_group_name", "group_name", "employee_group", "group"),
   };
 }
 
@@ -192,12 +243,19 @@ export function employeeFormToApiPayload(
     username: values.username.trim(),
     name: values.fullName.trim(),
     email: values.email.trim(),
+    // Department/location come from the tenant API dropdowns — sent as the
+    // selected names, matching the read contract (`department`/`location`).
+    department: values.department.trim(),
+    location: values.location.trim(),
     current_status: values.status,
     date_of_joining: values.joiningDate,
     attendance_enabled: values.attendanceEnabled,
     access_control_enabled: values.accessControlEnabled,
     mobile_attendance_enabled: values.mobileAttendanceEnabled,
   };
+  // Optional assignments — public ids, included only when selected.
+  if (values.categoryId) payload.employee_category_id = values.categoryId;
+  if (values.groupId) payload.employee_group_id = values.groupId;
   if (opts.includePassword) {
     payload.password = values.password;
     payload.password_confirmation = values.passwordConfirmation;
@@ -844,5 +902,175 @@ export function designationRowToApiPayload(row: OrgRow): Record<string, unknown>
 }
 
 /* -------------------------------------------------------------------------- */
-/* Devices — module entity backed by POST/PUT /devices.                        */
+/* Devices — module entity backed by POST/PUT /devices (mirrors super-admin).  */
+/* The backend contract is snake_case columns + a `settings` JSON bag; this   */
+/* admin's UI type is camelCase, so these mappers adapt between the two and   */
+/* park UI-only fields (secret key, endpoints, sync flags…) inside settings.  */
 /* -------------------------------------------------------------------------- */
+
+const DEVICE_TYPE_TO_API: Record<DeviceType, string> = {
+  "facial-reader": "face_recognizer",
+  "rfid-reader": "rfid_reader",
+  "access-terminal": "access_terminal",
+  "ip-camera": "ip_camera",
+  "biometric-panel": "biometric_panel",
+};
+
+const DEVICE_TYPE_FROM_API: Record<string, DeviceType> = {
+  face_recognizer: "facial-reader",
+  facial_reader: "facial-reader",
+  "facial-reader": "facial-reader",
+  rfid_reader: "rfid-reader",
+  "rfid-reader": "rfid-reader",
+  access_terminal: "access-terminal",
+  "access-terminal": "access-terminal",
+  ip_camera: "ip-camera",
+  "ip-camera": "ip-camera",
+  biometric_panel: "biometric-panel",
+  "biometric-panel": "biometric-panel",
+  qr_scanner: "access-terminal",
+};
+
+const KNOWN_CONNECTION_TYPES: ConnectionType[] = ["ethernet", "wifi", "cellular"];
+const KNOWN_AUTH_MODES: AuthenticationMode[] = ["hybrid-local-cloud", "cloud-only", "local-only"];
+
+/** Backend device row → UI Device. */
+export function apiDeviceToDevice(raw: unknown): Device {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const settings =
+    r.settings && typeof r.settings === "object" && !Array.isArray(r.settings)
+      ? (r.settings as Record<string, unknown>)
+      : {};
+  const str = (v: unknown, d = ""): string => (typeof v === "string" && v ? v : d);
+  const numStr = (v: unknown): string => {
+    const n = numericId(v);
+    return n !== null ? String(n) : str(v).trim();
+  };
+  const connType = str(settings.connection_type, "ethernet");
+  const authMode = str(settings.authentication_mode, "hybrid-local-cloud");
+  const statusRaw = str(r.status, "active");
+  return {
+    id: str(r.public_id) || numStr(r.id) || str(r.device_id),
+    serial: str(r.serial_number) || str(r.device_code),
+    name: str(r.device_name) || str(r.name),
+    deviceType: DEVICE_TYPE_FROM_API[str(r.device_type)] ?? "facial-reader",
+    model: str(settings.model) || str(r.model),
+    tenant: "",
+    tenantId: numStr(r.tenant_id) || str(r.tenant_public_id),
+    location: numStr(r.location_id) || str(r.location),
+    floor: str(settings.floor),
+    ipAddress: str(r.ip_address),
+    macAddress: str(settings.mac_address),
+    connectionType: (KNOWN_CONNECTION_TYPES as string[]).includes(connType) ? (connType as ConnectionType) : "ethernet",
+    httpEndpoint: str(settings.http_endpoint),
+    deviceSecretKey: str(settings.device_secret_key),
+    apiEndpoint: str(settings.api_endpoint),
+    syncInterval: typeof settings.sync_interval === "number" && Number.isFinite(settings.sync_interval) ? settings.sync_interval : 15,
+    authenticationMode: (KNOWN_AUTH_MODES as string[]).includes(authMode) ? (authMode as AuthenticationMode) : "hybrid-local-cloud",
+    storageCapacity: str(settings.storage_capacity),
+    heartbeatMonitoring: settings.heartbeat_monitoring !== false,
+    autoFirmwareUpdate: settings.auto_firmware_update !== false,
+    firmwareVersion: str(settings.firmware_version),
+    status: (KNOWN_STATUS as string[]).includes(statusRaw) ? (statusRaw as Status) : "active",
+    lastSeen: str(r.updated_at) || str(r.last_seen),
+    companyId: numStr(r.company_id) || str(r.company_public_id),
+    gateId: numStr(r.gate_id) || str(r.gate_public_id),
+    connectionStatus: str(r.connection_status) || undefined,
+  };
+}
+
+/**
+ * UI device form → POST/PUT /devices payload (super-admin contract).
+ * company/location/gate FKs are sent as strings (numeric-id string or ULID)
+ * for the BFF to resolve; tenant splits into tenant_id / tenant_public_id.
+ */
+export function deviceFormToApiPayload(values: DeviceFormValues): Record<string, unknown> {
+  const text = (v: string): string | null => {
+    const t = v.trim();
+    return t === "" ? null : t;
+  };
+  const settings: Record<string, unknown> = {};
+  const put = (key: string, val: unknown) => {
+    if (val !== null && val !== undefined && val !== "" && val !== false) settings[key] = val;
+  };
+  put("model", text(values.model));
+  put("mac_address", text(values.macAddress));
+  put("floor", text(values.floor));
+  put("connection_type", values.connectionType);
+  put("http_endpoint", text(values.httpEndpoint));
+  put("device_secret_key", text(values.deviceSecretKey));
+  put("api_endpoint", text(values.apiEndpoint));
+  put("sync_interval", values.syncInterval);
+  put("authentication_mode", values.authenticationMode);
+  put("storage_capacity", text(values.storageCapacity));
+  settings.heartbeat_monitoring = values.heartbeatMonitoring;
+  settings.auto_firmware_update = values.autoFirmwareUpdate;
+
+  const payload: Record<string, unknown> = {
+    company_id: text(values.companyId),
+    location_id: text(values.location),
+    gate_id: text(values.gateId),
+    device_code: text(values.serial),
+    device_name: text(values.name),
+    device_type: DEVICE_TYPE_TO_API[values.deviceType] ?? values.deviceType,
+    serial_number: text(values.serial),
+    ip_address: text(values.ipAddress),
+    connection_status: "online",
+    status: "active",
+    settings,
+  };
+  const tenant = values.tenantId.trim();
+  if (/^\d+$/.test(tenant)) payload.tenant_id = Number(tenant);
+  else if (tenant) payload.tenant_public_id = tenant;
+  return payload;
+}
+
+/** UI Device → form values (edit prefill). */
+export function deviceToDeviceFormValues(device: Device): DeviceFormValues {
+  return {
+    serial: device.serial,
+    name: device.name,
+    deviceType: device.deviceType,
+    model: device.model,
+    tenantId: device.tenantId,
+    companyId: device.companyId ?? "",
+    location: device.location,
+    gateId: device.gateId ?? "",
+    floor: device.floor,
+    ipAddress: device.ipAddress,
+    macAddress: device.macAddress,
+    connectionType: device.connectionType,
+    httpEndpoint: device.httpEndpoint,
+    deviceSecretKey: device.deviceSecretKey,
+    apiEndpoint: device.apiEndpoint,
+    syncInterval: device.syncInterval,
+    authenticationMode: device.authenticationMode,
+    storageCapacity: device.storageCapacity,
+    heartbeatMonitoring: device.heartbeatMonitoring,
+    autoFirmwareUpdate: device.autoFirmwareUpdate,
+  };
+}
+
+/** UI Device → list-table row (DevicesListTable shape). */
+export function deviceToListItem(device: Device, locationLabel?: string): DeviceListItem {
+  const scanMode: Record<DeviceType, DeviceScanMode> = {
+    "facial-reader": "face-rfid",
+    "rfid-reader": "rfid-only",
+    "access-terminal": "fingerprint",
+    "ip-camera": "face-rfid",
+    "biometric-panel": "face-rfid",
+  };
+  const cs = device.connectionStatus;
+  const status: DeviceListStatus =
+    cs === "error" ? "warning" : cs === "offline" ? "offline" : device.status === "active" ? "online" : "offline";
+  return {
+    id: device.id,
+    serial: device.serial,
+    name: device.name,
+    location: locationLabel || device.location,
+    typeLabel: scanMode[device.deviceType] ?? "face-rfid",
+    lastSync: device.lastSeen,
+    pendingQueue: 0,
+    status,
+  };
+}

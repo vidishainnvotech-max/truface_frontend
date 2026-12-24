@@ -28,6 +28,11 @@ export interface Device {
   firmwareVersion: string;
   status: Status;
   lastSeen: string;
+  /** Backend FKs (public ids when known) — populated by the API mapper. */
+  companyId?: string;
+  gateId?: string;
+  /** Backend connection_status (online/offline/error) when known. */
+  connectionStatus?: string;
 }
 
 export interface DeviceFormValues {
@@ -36,7 +41,12 @@ export interface DeviceFormValues {
   deviceType: DeviceType;
   model: string;
   tenantId: string;
+  /** Optional company public id / numeric id string ("" = none). */
+  companyId: string;
+  /** Location public id / numeric id string (required on the form). */
   location: string;
+  /** Optional gate public id / numeric id string ("" = none). */
+  gateId: string;
   floor: string;
   ipAddress: string;
   macAddress: string;

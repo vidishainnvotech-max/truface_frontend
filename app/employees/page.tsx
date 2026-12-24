@@ -5,12 +5,17 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { EmployeesTable } from "@/components/features/employees";
 import { EmployeesPageTitle, EmployeesHeaderActions, EmployeesGlobalSearch } from "@/components/features/employees";
 import { deleteEmployee, listEmployees } from "@/lib/api/employees";
+import { listEmployeeCategories } from "@/lib/api/employee-categories";
+import { listEmployeeGroups } from "@/lib/api/employee-groups";
 import { useToast } from "@/components/ui/Toast";
 import type { Employee } from "@/types/employees";
+import type { SelectOption } from "@/types/ui";
 
 export default function EmployeesPage() {
   const toast = useToast();
   const [employees, setEmployees] = React.useState<Employee[]>([]);
+  const [categoryOptions, setCategoryOptions] = React.useState<SelectOption[]>([]);
+  const [groupOptions, setGroupOptions] = React.useState<SelectOption[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [tick, setTick] = React.useState(0);
@@ -31,6 +36,20 @@ export default function EmployeesPage() {
           setLoading(false);
         }
       });
+    // Filter options — failures just leave the filters to the values
+    // already present on the employee rows.
+    listEmployeeCategories()
+      .then(({ categories }) => {
+        if (!cancelled)
+          setCategoryOptions(categories.map((c) => ({ label: c.code ? `${c.code} · ${c.name}` : c.name, value: c.id })));
+      })
+      .catch(() => {});
+    listEmployeeGroups()
+      .then(({ groups }) => {
+        if (!cancelled)
+          setGroupOptions(groups.map((g) => ({ label: g.code ? `${g.code} · ${g.name}` : g.name, value: g.id })));
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -74,7 +93,13 @@ export default function EmployeesPage() {
           </button>
         </div>
       )}
-      <EmployeesTable employees={employees} loading={loading} onDelete={handleDelete} />
+      <EmployeesTable
+        employees={employees}
+        loading={loading}
+        onDelete={handleDelete}
+        categoryOptions={categoryOptions}
+        groupOptions={groupOptions}
+      />
     </DashboardLayout>
   );
 }

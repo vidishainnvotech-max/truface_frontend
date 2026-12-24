@@ -25,6 +25,7 @@ import {
 } from "@/config/employee-options";
 import type { Column, SortState } from "@/types/table";
 import type { Employee, EmployeeStatus, EmployeeType, VerificationMethod } from "@/types/employees";
+import type { SelectOption } from "@/types/ui";
 
 type StatusFilter = EmployeeStatus | "all";
 type TypeFilter = EmployeeType | "all";
@@ -40,26 +41,50 @@ export interface EmployeesTableProps {
   loading?: boolean;
   pageSize?: number;
   onDelete?: (employee: Employee) => Promise<void> | void;
+  /** Fetched category/group options for the filters (values are public ids). */
+  categoryOptions?: SelectOption[];
+  groupOptions?: SelectOption[];
 }
 
-export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: EmployeesTableProps) {
+export function EmployeesTable({ employees, loading, pageSize = 8, onDelete, categoryOptions, groupOptions }: EmployeesTableProps) {
   const toast = useToast();
   const [search, setSearch] = React.useState("");
   const [location, setLocation] = React.useState<string>("all");
   const [department, setDepartment] = React.useState<string>("all");
+  const [category, setCategory] = React.useState<string>("all");
+  const [group, setGroup] = React.useState<string>("all");
   const [employeeType, setEmployeeType] = React.useState<TypeFilter>("all");
   const [status, setStatus] = React.useState<StatusFilter>("all");
+
+  // Filter options: fetched lists, unioned with any category/group actually
+  // present on the loaded employees (so filters work even if the list
+  // fetch failed but employee rows carry the ids/names).
+  const categoryFilterOptions = React.useMemo<SelectOption[]>(() => {
+    const merged = new Map<string, string>();
+    for (const e of employees) if (e.categoryId) merged.set(e.categoryId, e.categoryName || e.categoryId);
+    for (const o of categoryOptions ?? []) merged.set(String(o.value), o.label);
+    return [{ label: "All", value: "all" }, ...[...merged.entries()].map(([value, label]) => ({ label, value }))];
+  }, [employees, categoryOptions]);
+  const groupFilterOptions = React.useMemo<SelectOption[]>(() => {
+    const merged = new Map<string, string>();
+    for (const e of employees) if (e.groupId) merged.set(e.groupId, e.groupName || e.groupId);
+    for (const o of groupOptions ?? []) merged.set(String(o.value), o.label);
+    return [{ label: "All", value: "all" }, ...[...merged.entries()].map(([value, label]) => ({ label, value }))];
+  }, [employees, groupOptions]);
   const [sort, setSort] = React.useState<SortState | null>(null);
   const [page, setPage] = React.useState(1);
   const [pendingDelete, setPendingDelete] = React.useState<Employee | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
-  const hasFilters = search !== "" || location !== "all" || department !== "all" || employeeType !== "all" || status !== "all";
+  const hasFilters =
+    search !== "" || location !== "all" || department !== "all" || category !== "all" || group !== "all" || employeeType !== "all" || status !== "all";
 
   const clearFilters = () => {
     setSearch("");
     setLocation("all");
     setDepartment("all");
+    setCategory("all");
+    setGroup("all");
     setEmployeeType("all");
     setStatus("all");
     setPage(1);
@@ -74,9 +99,13 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
           (e.employeeCode || e.id).toLowerCase().includes(q) ||
           e.username.toLowerCase().includes(q) ||
           e.fullName.toLowerCase().includes(q) ||
-          deptLabel.includes(q)) &&
+          deptLabel.includes(q) ||
+          (e.categoryName ?? "").toLowerCase().includes(q) ||
+          (e.groupName ?? "").toLowerCase().includes(q)) &&
         (location === "all" || e.location === location) &&
         (department === "all" || e.department === department) &&
+        (category === "all" || e.categoryId === category) &&
+        (group === "all" || e.groupId === group) &&
         (employeeType === "all" || e.employeeType === employeeType) &&
         (status === "all" || e.status === status)
       );
@@ -90,7 +119,7 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
       });
     }
     return rows;
-  }, [employees, search, location, department, employeeType, status, sort]);
+  }, [employees, search, location, department, category, group, employeeType, status, sort]);
 
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -129,6 +158,11 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
             {departmentLabels[e.department] ?? e.department}
           </span>
           <span className="block text-[11px] text-foreground-muted">{employeeTypeLabels[e.employeeType]}</span>
+          {(e.categoryName || e.groupName) && (
+            <span className="block text-[11px] text-foreground-muted">
+              {[e.categoryName, e.groupName].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </div>
       ),
     },
@@ -244,6 +278,24 @@ export function EmployeesTable({ employees, loading, pageSize = 8, onDelete }: E
               setPage(1);
             }}
             options={[{ label: "All", value: "all" }, ...departmentOptions]}
+          />
+          <FilterSelect
+            label="Category"
+            value={category}
+            onChange={(v) => {
+              setCategory(v);
+              setPage(1);
+            }}
+            options={categoryFilterOptions}
+          />
+          <FilterSelect
+            label="Group"
+            value={group}
+            onChange={(v) => {
+              setGroup(v);
+              setPage(1);
+            }}
+            options={groupFilterOptions}
           />
           <FilterSelect<TypeFilter>
             label="Employee Type"

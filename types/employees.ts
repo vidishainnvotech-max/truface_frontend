@@ -26,6 +26,12 @@ export interface Employee {
   accessControlEnabled: boolean;
   mobileAttendanceEnabled: boolean;
   lastAttendance: string;
+  /** Assigned employee category public id, when the backend provides one. */
+  categoryId?: string | null;
+  categoryName?: string;
+  /** Assigned employee group public id, when the backend provides one. */
+  groupId?: string | null;
+  groupName?: string;
 }
 
 export interface EmployeeFormValues {
@@ -45,6 +51,10 @@ export interface EmployeeFormValues {
   attendanceEnabled: boolean;
   accessControlEnabled: boolean;
   mobileAttendanceEnabled: boolean;
+  /** Optional category public id ("" = none). Sent as employee_category_id. */
+  categoryId: string;
+  /** Optional group public id ("" = none). Sent as employee_group_id. */
+  groupId: string;
   /** Create only — never sent on update. */
   password: string;
   passwordConfirmation: string;
