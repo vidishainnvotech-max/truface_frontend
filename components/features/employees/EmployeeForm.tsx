@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, type InputProps } from "@/components/ui/Input";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -74,7 +75,8 @@ const emptyValues: EmployeeFormValues = {
   shiftPattern: "general",
   biometrics: { face: true, fingerprint: true, rfid: false },
   securityLevel: "two-factor",
-  status: "active",
+  // New employees start inactive until explicitly activated.
+  status: "inactive",
   attendanceEnabled: true,
   accessControlEnabled: true,
   mobileAttendanceEnabled: false,
@@ -85,10 +87,24 @@ const emptyValues: EmployeeFormValues = {
 function validate(v: EmployeeFormValues, mode: "create" | "edit"): Errors {
   const e: Errors = {};
   if (!v.username.trim()) e.username = "Username is required.";
+  else if (!/^[A-Za-z0-9_.-]{3,}$/.test(v.username.trim()))
+    e.username = "Use at least 3 characters: letters, numbers, _ . - only.";
   if (!v.fullName.trim()) e.fullName = "Full name is required.";
+  else if (v.fullName.trim().length < 3) e.fullName = "Full name must be at least 3 characters.";
   if (!v.email.trim()) e.email = "Email address is required.";
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (!v.phone.trim()) e.phone = "Phone number is required.";
+  else if (!/^\+?[0-9\s-]{10,15}$/.test(v.phone.trim()) || v.phone.replace(/\D/g, "").length < 10)
+    e.phone = "Enter a valid phone number (10–15 digits).";
+  if (!v.department.trim()) e.department = "Department is required.";
+  if (!v.designation.trim()) e.designation = "Designation is required.";
+  if (!v.joiningDate.trim()) e.joiningDate = "Joining date is required.";
+  else if (Number.isNaN(Date.parse(v.joiningDate))) e.joiningDate = "Enter a valid joining date.";
+  if (!v.location.trim()) e.location = "Primary location is required.";
+  if (!v.employeeType) e.employeeType = "Employee type is required.";
+  if (!v.shiftPattern.trim()) e.shiftPattern = "Shift pattern is required.";
+  if (!v.status) e.status = "Current status is required.";
+  if (!v.securityLevel) e.securityLevel = "Security verification level is required.";
   if (mode === "create") {
     if (!v.password) e.password = "Password is required.";
     else if (v.password.length < 8) e.password = "Password must be at least 8 characters.";
@@ -96,6 +112,27 @@ function validate(v: EmployeeFormValues, mode: "create" | "edit"): Errors {
     else if (v.password !== v.passwordConfirmation) e.passwordConfirmation = "Passwords do not match.";
   }
   return e;
+}
+
+/** Password field with eye on/off visibility toggle. */
+function PasswordInput(props: InputProps) {
+  const [visible, setVisible] = React.useState(false);
+  return (
+    <Input
+      {...props}
+      type={visible ? "text" : "password"}
+      rightIcon={
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          className="cursor-pointer text-foreground-muted transition-colors hover:text-foreground"
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      }
+    />
+  );
 }
 
 /** Backend snake_case validation keys → form field keys. */
@@ -260,9 +297,8 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   <ModalFieldLabel htmlFor="emp-password" required>
                     Password
                   </ModalFieldLabel>
-                  <Input
+                  <PasswordInput
                     id="emp-password"
-                    type="password"
                     required
                     value={values.password}
                     onChange={(e) => set("password", e.target.value)}
@@ -277,9 +313,8 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   <ModalFieldLabel htmlFor="emp-password-confirm" required>
                     Confirm Password
                   </ModalFieldLabel>
-                  <Input
+                  <PasswordInput
                     id="emp-password-confirm"
-                    type="password"
                     required
                     value={values.passwordConfirmation}
                     onChange={(e) => set("passwordConfirmation", e.target.value)}
@@ -300,7 +335,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
             <ModalSectionLabel>Employment Details</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <ModalFieldLabel htmlFor="emp-department">Department</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-department" required>Department</ModalFieldLabel>
                 <Select
                   id="emp-department"
                   options={departmentOptions}
@@ -309,20 +344,24 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.department && <p role="alert" className="mt-1 text-xs text-danger">{errors.department}</p>}
               </div>
               <div>
-                <ModalFieldLabel htmlFor="emp-designation">Designation</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-designation" required>Designation</ModalFieldLabel>
                 <Input
                   id="emp-designation"
+                  required
                   value={values.designation}
                   onChange={(e) => set("designation", e.target.value)}
                   placeholder="e.g. Senior Plant Inspector"
+                  invalid={Boolean(errors.designation)}
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.designation && <p role="alert" className="mt-1 text-xs text-danger">{errors.designation}</p>}
               </div>
               <div>
-                <ModalFieldLabel htmlFor="emp-joining">Joining Date</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-joining" required>Joining Date</ModalFieldLabel>
                 <DatePicker
                   id="emp-joining"
                   value={values.joiningDate}
@@ -330,6 +369,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.joiningDate && <p role="alert" className="mt-1 text-xs text-danger">{errors.joiningDate}</p>}
               </div>
             </div>
           </section>
@@ -338,7 +378,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
             <ModalSectionLabel>Assignment &amp; Deployment</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <ModalFieldLabel htmlFor="emp-location">Primary Location</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-location" required>Primary Location</ModalFieldLabel>
                 <Select
                   id="emp-location"
                   options={locationOptions}
@@ -347,9 +387,10 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.location && <p role="alert" className="mt-1 text-xs text-danger">{errors.location}</p>}
               </div>
               <div>
-                <ModalFieldLabel>Employee Type</ModalFieldLabel>
+                <ModalFieldLabel required>Employee Type</ModalFieldLabel>
                 <SegmentedControl
                   value={values.employeeType}
                   onChange={(v) => set("employeeType", v)}
@@ -359,9 +400,10 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                     { value: "field", label: "Field" },
                   ]}
                 />
+                {errors.employeeType && <p role="alert" className="mt-1 text-xs text-danger">{errors.employeeType}</p>}
               </div>
               <div>
-                <ModalFieldLabel htmlFor="emp-shift">Shift Pattern</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-shift" required>Shift Pattern</ModalFieldLabel>
                 <Select
                   id="emp-shift"
                   options={shiftOptions}
@@ -370,6 +412,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.shiftPattern && <p role="alert" className="mt-1 text-xs text-danger">{errors.shiftPattern}</p>}
               </div>
             </div>
           </section>
@@ -389,6 +432,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.status && <p role="alert" className="mt-1 text-xs text-danger">{errors.status}</p>}
               </div>
               <div className="space-y-3 pt-1">
                 <Switch
@@ -423,12 +467,6 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                 <ModalFieldLabel>Allowed Verification Methods</ModalFieldLabel>
                 <div className="space-y-2.5 pt-1">
                   <Checkbox
-                    label="Face Recognition"
-                    checked={values.biometrics.face}
-                    disabled={submitting}
-                    onChange={(checked) => set("biometrics", { ...values.biometrics, face: checked })}
-                  />
-                  <Checkbox
                     label="Fingerprint Scan"
                     checked={values.biometrics.fingerprint}
                     disabled={submitting}
@@ -443,7 +481,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                 </div>
               </div>
               <div>
-                <ModalFieldLabel htmlFor="emp-security-level">Security Verification Level</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="emp-security-level" required>Security Verification Level</ModalFieldLabel>
                 <Select<SecurityLevel>
                   id="emp-security-level"
                   options={securityLevelOptions}
@@ -452,6 +490,7 @@ export function EmployeeForm({ mode, employee, onSubmit, onCancel, onDeactivate 
                   disabled={submitting}
                   className={modalFieldCls}
                 />
+                {errors.securityLevel && <p role="alert" className="mt-1 text-xs text-danger">{errors.securityLevel}</p>}
               </div>
             </div>
           </section>

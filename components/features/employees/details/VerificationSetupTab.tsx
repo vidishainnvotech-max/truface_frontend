@@ -5,7 +5,6 @@ import { BadgeCheck, CreditCard, Fingerprint, ScanFace, Trash2 } from "lucide-re
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Checkbox } from "@/components/ui/Checkbox";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { Avatar } from "@/components/ui/Avatar";
@@ -18,7 +17,6 @@ export interface VerificationSetupTabProps {
 
 export function VerificationSetupTab({ employee, details }: VerificationSetupTabProps) {
   const { biometrics } = details;
-  const [faceEnabled, setFaceEnabled] = React.useState(true);
   const [secondaryMethod, setSecondaryMethod] = React.useState("rfid-fingerprint");
   const [twoFactor, setTwoFactor] = React.useState(true);
 
@@ -143,11 +141,6 @@ export function VerificationSetupTab({ employee, details }: VerificationSetupTab
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-foreground-muted">Active Methods</p>
               <div className="mt-2.5 space-y-3">
-                <Checkbox
-                  label="Face Recognition"
-                  checked={faceEnabled}
-                  onChange={setFaceEnabled}
-                />
                 <div className="flex items-center gap-3">
                   <div className="w-56">
                     <Select

@@ -38,13 +38,27 @@ const deviceCards = [
 function validate(v: LocationFormValues): Errors {
   const e: Errors = {};
   if (!v.name.trim()) e.name = "Location name is required.";
+  if (!v.type) e.type = "Location type is required.";
   if (!v.address.trim()) e.address = "Full address is required.";
   if (!v.city.trim()) e.city = "City is required.";
+  if (!v.state.trim()) e.state = "State is required.";
   if (!v.pinCode.trim()) e.pinCode = "Pin code is required.";
   else if (!/^\d{6}$/.test(v.pinCode.trim())) e.pinCode = "Enter a valid 6-digit pin code.";
+  if (!v.shiftStart.trim()) e.shiftStart = "Shift start time is required.";
+  if (!v.shiftEnd.trim()) e.shiftEnd = "Shift end time is required.";
+  if (!v.timezone) e.timezone = "Standard timezone is required.";
+  if (v.occupancy.trim() && !/^\d+$/.test(v.occupancy.trim()))
+    e.occupancy = "Max occupancy must be a whole number.";
+  if (!v.deviceId) e.deviceId = "Select a biometric edge device.";
   if (!v.radius.trim()) e.radius = "Geofence radius is required.";
+  else if (!Number.isFinite(Number(v.radius)) || Number(v.radius) <= 0)
+    e.radius = "Enter a valid radius in meters (greater than 0).";
   if (!v.latitude.trim()) e.latitude = "Latitude is required.";
+  else if (!Number.isFinite(Number(v.latitude)) || Number(v.latitude) < -90 || Number(v.latitude) > 90)
+    e.latitude = "Latitude must be a number between -90 and 90.";
   if (!v.longitude.trim()) e.longitude = "Longitude is required.";
+  else if (!Number.isFinite(Number(v.longitude)) || Number(v.longitude) < -180 || Number(v.longitude) > 180)
+    e.longitude = "Longitude must be a number between -180 and 180.";
   return e;
 }
 
@@ -137,6 +151,11 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                   className={modalFieldCls}
                   disabled={submitting}
                 />
+                {errors.type && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {errors.type}
+                  </p>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <ModalFieldLabel htmlFor="loc-address" required>
@@ -191,6 +210,11 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                     className={modalFieldCls}
                     disabled={submitting}
                   />
+                  {errors.state && (
+                    <p role="alert" className="mt-1 text-xs text-danger">
+                      {errors.state}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <ModalFieldLabel htmlFor="loc-pin" required>
@@ -221,7 +245,7 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
             <ModalSectionLabel>2. Operations &amp; Shift Windows</ModalSectionLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <ModalFieldLabel htmlFor="loc-shift-start">Shift Start Time</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="loc-shift-start" required>Shift Start Time</ModalFieldLabel>
                 <Select
                   id="loc-shift-start"
                   options={locationTimeOptions}
@@ -230,9 +254,14 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                   className={modalFieldCls}
                   disabled={submitting}
                 />
+                {errors.shiftStart && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {errors.shiftStart}
+                  </p>
+                )}
               </div>
               <div>
-                <ModalFieldLabel htmlFor="loc-shift-end">Shift End Time</ModalFieldLabel>
+                <ModalFieldLabel htmlFor="loc-shift-end" required>Shift End Time</ModalFieldLabel>
                 <Select
                   id="loc-shift-end"
                   options={locationTimeOptions}
@@ -241,6 +270,11 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                   className={modalFieldCls}
                   disabled={submitting}
                 />
+                {errors.shiftEnd && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {errors.shiftEnd}
+                  </p>
+                )}
               </div>
               <div>
                 <ModalFieldLabel htmlFor="loc-timezone" required>
@@ -254,6 +288,11 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                   className={modalFieldCls}
                   disabled={submitting}
                 />
+                {errors.timezone && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {errors.timezone}
+                  </p>
+                )}
               </div>
               <div>
                 <ModalFieldLabel htmlFor="loc-occupancy">Max Operator Occupancy</ModalFieldLabel>
@@ -263,9 +302,15 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                   value={values.occupancy}
                   onChange={(e) => set("occupancy", e.target.value)}
                   placeholder="e.g. 1200 Workers"
-                  className={modalFieldCls}
+                  className={cn(modalFieldCls, errors.occupancy && "border-danger")}
+                  invalid={Boolean(errors.occupancy)}
                   disabled={submitting}
                 />
+                {errors.occupancy && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {errors.occupancy}
+                  </p>
+                )}
               </div>
             </div>
           </Card>
@@ -322,6 +367,11 @@ export function LocationForm({ mode, initialValues, onSubmit, onCancel }: Locati
                 );
               })}
             </div>
+            {errors.deviceId && (
+              <p role="alert" className="mt-2 text-xs text-danger">
+                {errors.deviceId}
+              </p>
+            )}
             <div className="mt-3 hidden">
               <Select options={locationDeviceOptions} value={values.deviceId} onChange={(v) => set("deviceId", v)} />
             </div>

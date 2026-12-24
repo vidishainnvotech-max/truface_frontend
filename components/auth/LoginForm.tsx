@@ -64,13 +64,13 @@ export function LoginForm() {
       <form onSubmit={onSubmit} className="mt-7 space-y-4">
         <div>
           <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-foreground">
-            Email or Employee ID <span className="text-danger">*</span>
+            Email <span className="text-danger">*</span>
           </label>
           <Input
             id="login-email"
             name="email"
-            type="text"
-            autoComplete="username"
+            type="email"
+            autoComplete="email"
             required
             placeholder="admin@yourcompany.com"
             className={authFieldClass}
@@ -111,13 +111,6 @@ export function LoginForm() {
           Log In
         </Button>
       </form>
-
-      <p className="mt-6 text-center text-[13px] text-foreground-muted">
-        Are you an employee?{" "}
-        <Link href="/admin-sign-up" className="font-semibold text-cta hover:text-cta-hover hover:underline">
-          Register
-        </Link>
-      </p>
     </div>
   );
 }

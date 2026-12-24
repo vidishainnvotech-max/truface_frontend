@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   const identifier = payload.identifier?.trim();
   const password = payload.password;
   if (!identifier || !password) {
-    return NextResponse.json({ success: false, message: "Email/Employee ID and password are required." }, { status: 422 });
+    return NextResponse.json({ success: false, message: "Email and password are required." }, { status: 422 });
   }
 
   let up;
