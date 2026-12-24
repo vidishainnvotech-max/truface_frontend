@@ -152,6 +152,40 @@ export function getOrgStoreSnapshot(): OrgStoreSnapshot {
 const getServerOrgSnapshot = () => INITIAL;
 
 /**
+ * Every key a row answers to: its numeric PK (`id`) and its `public_id` (ULID).
+ * Rows created through the UI reference parents by public_id while
+ * backend-created rows use the numeric PK, so identity/FK matching must accept
+ * either spelling — otherwise the same record splits into two tree nodes (or
+ * vanishes from its parent) depending on which form created it.
+ */
+export function orgRowKeys(row: OrgRow): string[] {
+  const keys: string[] = [];
+  for (const v of [row.id, row.public_id]) {
+    if (v !== null && v !== undefined && v !== "") keys.push(String(v));
+  }
+  return keys;
+}
+
+/** True when `row` is the record identified by `id` (numeric PK or public_id). */
+export function orgRowMatchesId(row: OrgRow, id: unknown): boolean {
+  if (id === null || id === undefined || id === "") return false;
+  const sid = String(id);
+  return orgRowKeys(row).some((k) => k === sid);
+}
+
+/** First row in `entity` answering to `id` (numeric PK or public_id), else null. */
+export function findOrgRow(rows: OrgRowsByEntity, entity: OrgEntityKey, id: unknown): OrgRow | null {
+  if (id === null || id === undefined || id === "") return null;
+  return rows[entity]?.find((r) => orgRowMatchesId(r, id)) ?? null;
+}
+
+/** True when two rows share any identity key (same record, different spelling). */
+function sameOrgRow(a: OrgRow, b: OrgRow): boolean {
+  const bKeys = new Set(orgRowKeys(b));
+  return orgRowKeys(a).some((k) => bKeys.has(k));
+}
+
+/**
  * Load all entity tables for a tenant once (idempotent, race-guarded).
  * API-backed tables are fetched in parallel with `?tenant_id={n}` when the
  * numeric id is known; a change in the numeric id triggers a reload so rows
@@ -206,13 +240,15 @@ export function ensureOrgRows(
 export function upsertOrgRow(entity: OrgEntityKey, row: OrgRow): void {
   if (!state.rows) return;
   const list = state.rows[entity];
-  const sid = String(row.id);
-  const exists = list.some((r) => String(r.id) === sid);
+  // Match on any shared key: a locally-built row carries the parent's ULID /
+  // its own public_id, the API-saved row comes back with the numeric PK — the
+  // two must replace, not duplicate.
+  const idx = list.findIndex((r) => sameOrgRow(r, row));
   state = {
     ...state,
     rows: {
       ...state.rows,
-      [entity]: exists ? list.map((r) => (String(r.id) === sid ? row : r)) : [...list, row],
+      [entity]: idx >= 0 ? list.map((r, i) => (i === idx ? row : r)) : [...list, row],
     },
   };
   emit();
@@ -220,10 +256,9 @@ export function upsertOrgRow(entity: OrgEntityKey, row: OrgRow): void {
 
 export function removeOrgRow(entity: OrgEntityKey, id: unknown): void {
   if (!state.rows) return;
-  const sid = String(id);
   state = {
     ...state,
-    rows: { ...state.rows, [entity]: state.rows[entity].filter((r) => String(r.id) !== sid) },
+    rows: { ...state.rows, [entity]: state.rows[entity].filter((r) => !orgRowMatchesId(r, id)) },
   };
   emit();
 }
@@ -266,6 +301,11 @@ export async function deleteOrgRow(entity: OrgEntityKey, row: OrgRow): Promise<v
 export function countOrgChildren(rows: OrgRowsByEntity, entity: OrgEntityKey, id: unknown): number {
   if (id === null || id === undefined) return 0;
   const sid = String(id);
+  // Children may reference the parent by numeric id or by public_id — count
+  // against every key the parent row answers to.
+  const keys = new Set<string>([sid]);
+  const parent = findOrgRow(rows, entity, sid);
+  if (parent) for (const k of orgRowKeys(parent)) keys.add(k);
   let count = 0;
   for (const key of Object.keys(orgEntityConfigs) as OrgEntityKey[]) {
     if (key === entity) continue;
@@ -275,7 +315,7 @@ export function countOrgChildren(rows: OrgRowsByEntity, entity: OrgEntityKey, id
       if (row.deleted_at) continue;
       const linked = refFields.some((f) => {
         const v = row[f.name];
-        return v !== null && v !== undefined && v !== "" && String(v) === sid;
+        return v !== null && v !== undefined && v !== "" && keys.has(String(v));
       });
       if (linked) count++;
     }
@@ -314,7 +354,7 @@ export function createOrgRenderCtx(rows: OrgRowsByEntity): OrgRenderCtx {
     label: (entity, id) => {
       if (id === null || id === undefined) return "—";
       const sid = String(id);
-      const row = rows[entity].find((r) => String(r.id) === sid);
+      const row = findOrgRow(rows, entity, sid);
       if (!row) return `#${sid}`;
       const name = row.name ?? row.legal_name ?? "";
       return `${String(row.code ?? "")} · ${String(name)}`.replace(/ · $/, "");

@@ -8,6 +8,8 @@ export interface SessionUser {
   id?: number;
   /** Numeric tenant id from the login response — used to scope org entity APIs. */
   tenantId?: number | null;
+  /** Snake_case alias of `tenantId` (the backend is migrating to `tenant_id`). Both are kept in sync. */
+  tenant_id?: number | null;
   name: string;
   email: string;
   role: string;
@@ -41,7 +43,14 @@ export async function getSession(): Promise<Session | null> {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Session;
-    return parsed?.token && parsed?.user ? parsed : null;
+    if (!parsed?.token || !parsed?.user) return null;
+    // Sessions minted before the `tenant_id` alias existed carry only
+    // `tenantId` (or vice versa) — sync both spellings on read so no consumer
+    // has to guess which one a given cookie holds.
+    const tenantId = parsed.user.tenant_id ?? parsed.user.tenantId ?? null;
+    parsed.user.tenantId = tenantId;
+    parsed.user.tenant_id = tenantId;
+    return parsed;
   } catch {
     return null;
   }
@@ -129,16 +138,25 @@ export async function apiFetch(
 
   const text = await res.text();
   let parsed: unknown = null;
+  let nonJson = false;
   if (text) {
     try {
       parsed = JSON.parse(text);
     } catch {
-      parsed = { message: text.slice(0, 300) };
+      // Upstream answered with HTML (wrong host/path, undeployed backend,
+      // CDN/WAF block) — never forward the raw markup as the error message.
+      nonJson = true;
     }
   }
   const body = asApiBody(parsed);
 
-  const message = typeof body?.message === "string" ? body.message : res.ok ? "" : `Request failed (${res.status})`;
+  const message = nonJson
+    ? `API server returned a non-JSON response (HTTP ${res.status}). Check that API_BASE_URL points to the deployed backend.`
+    : typeof body?.message === "string"
+      ? body.message
+      : res.ok
+        ? ""
+        : `Request failed (${res.status})`;
   const errors = body?.errors && typeof body.errors === "object" ? body.errors : undefined;
   const authFailure = res.status === 401 || (res.status === 500 && Boolean(opts.token) && message === "Server Error");
 

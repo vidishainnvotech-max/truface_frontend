@@ -7,6 +7,8 @@ export interface AuthUser {
   id?: number;
   /** Numeric tenant id from the login response, when the backend provides it. */
   tenantId?: number | null;
+  /** Snake_case alias of `tenantId` (the backend is migrating to `tenant_id`). Both are kept in sync. */
+  tenant_id?: number | null;
   name: string;
   email: string;
   role: string;
@@ -22,6 +24,12 @@ interface AuthContextValue {
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
+/** Sync `tenantId` / `tenant_id` so consumers can read either spelling. */
+function normalizeUser(user: AuthUser): AuthUser {
+  const tenantId = user.tenant_id ?? user.tenantId ?? null;
+  return { ...user, tenantId, tenant_id: tenantId };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -31,7 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (!cancelled && body?.user) setUser(body.user);
+        if (!cancelled && body?.user) setUser(normalizeUser(body.user));
       })
       .catch(() => {})
       .finally(() => {
@@ -59,7 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok || !body?.user) {
       throw new ApiError(body?.message || "Invalid email or password", res.status, body?.errors);
     }
-    setUser(body.user);
+    setUser(normalizeUser(body.user));
   }, []);
 
   const logout = React.useCallback(() => {

@@ -75,7 +75,9 @@ export async function POST(req: Request) {
 
   const user: SessionUser = {
     id: typeof apiUser.id === "number" ? apiUser.id : undefined,
+    // Keep both spellings in sync — the backend is migrating to `tenant_id`.
     tenantId,
+    tenant_id: tenantId,
     name,
     email,
     role,

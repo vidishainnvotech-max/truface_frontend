@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Feedback";
 import { orgEntityConfigs, orgDetailValue } from "@/config/organization";
-import { createOrgRenderCtx, useOrgStore } from "@/lib/org-store";
+import { createOrgRenderCtx, findOrgRow, useOrgStore } from "@/lib/org-store";
 import { useAuth } from "@/context/auth-context";
 import { cn, formatDate } from "@/lib/utils";
 import type { OrgEntityKey } from "@/types/organization";
@@ -27,9 +27,10 @@ export function OrgRecordDetail({ tenant, entity, recordId }: OrgRecordDetailPro
   const router = useRouter();
   const { user } = useAuth();
   const config = orgEntityConfigs[entity];
-  const { rows, loading } = useOrgStore(tenant.id, user?.tenantId ?? tenant.numericId ?? null);
+  const { rows, loading } = useOrgStore(tenant.id, user?.tenant_id ?? user?.tenantId ?? tenant.numericId ?? null);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
-  const record = rows[entity].find((r) => String(r.id) === recordId) ?? null;
+  // Links may carry the numeric PK or the public_id — accept either.
+  const record = findOrgRow(rows, entity, recordId);
 
   const backHref = "/architecture";
   const heading = record

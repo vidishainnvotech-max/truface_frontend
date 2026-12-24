@@ -22,7 +22,7 @@ export function TenantArchitecture({ tenant }: TenantArchitectureProps) {
   const { user } = useAuth();
   // Numeric tenant id from the login session — fall back to the tenant's own
   // numeric id. All org tables load with `?tenant_id={n}` (never the public id).
-  const tenantNumericId = user?.tenantId ?? tenant.numericId ?? null;
+  const tenantNumericId = user?.tenant_id ?? user?.tenantId ?? tenant.numericId ?? null;
   const { rows, loading } = useOrgStore(tenant.id, tenantNumericId);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
 

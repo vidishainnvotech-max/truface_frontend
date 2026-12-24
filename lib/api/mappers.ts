@@ -78,14 +78,14 @@ export function tenantFormToApiPayload(values: TenantFormValues): Record<string,
 /* -------------------------------------------------------------------------- */
 
 /** Backend company row → generic OrgRow (snake_case passes through 1:1).
- * When the backend omits the numeric id, fall back to public_id so row.id
- * is always a usable identity for tree keys and upsert matching. */
+ * The numeric PK may arrive as `id` or `company_id`; when the backend omits
+ * both, fall back to public_id so row.id is always a usable identity for
+ * tree keys and upsert matching. */
 export function apiCompanyToOrgRow(raw: unknown): OrgRow {
   const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
-  if (r.id === undefined || r.id === null || r.id === "") {
-    return { ...r, id: r.public_id ?? "" };
-  }
-  return r;
+  const id = numericId(r.id) ?? numericId(r.company_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
 }
 
 /**

@@ -7,7 +7,7 @@ import { Input, fieldBase, fieldSizes } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { FormField, FormActions } from "@/components/common/Form";
 import { generatePublicId, nextOrgId } from "@/lib/mock-org-data";
-import { API_BACKED_ENTITIES } from "@/lib/org-store";
+import { API_BACKED_ENTITIES, findOrgRow, orgRowKeys } from "@/lib/org-store";
 import { ApiError } from "@/lib/api/errors";
 import type { OrgEntityConfig, OrgFieldDef } from "@/config/organization";
 import type { OrgFormValues, OrgRow, OrgRowsByEntity } from "@/types/organization";
@@ -83,15 +83,27 @@ export function OrgEntityFormModal({ open, ...rest }: OrgEntityFormModalProps) {
 function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onSave, onClose }: Omit<OrgEntityFormModalProps, "open">) {
   const editing = Boolean(initial);
   const [values, setValues] = React.useState<OrgFormValues>(() => {
+    let seeded: OrgFormValues;
     if (editing && initial) {
-      return { ...defaultsFor(config), ...Object.fromEntries(config.fields.map((f) => [f.name, toFormValue(initial, f)])) };
-    }
-    const seeded = defaultsFor(config);
-    if (defaults) {
-      for (const f of config.fields) {
-        const v = toFormValue(defaults, f);
-        if (v !== "") seeded[f.name] = v;
+      seeded = { ...defaultsFor(config), ...Object.fromEntries(config.fields.map((f) => [f.name, toFormValue(initial, f)])) };
+    } else {
+      seeded = defaultsFor(config);
+      if (defaults) {
+        for (const f of config.fields) {
+          const v = toFormValue(defaults, f);
+          if (v !== "") seeded[f.name] = v;
+        }
       }
+    }
+    // Canonicalize reference values to the option spelling (`String(row.id)`):
+    // a stored FK may carry the parent's public_id while options carry its
+    // numeric PK (or vice versa) — without this the Select shows no selection.
+    for (const f of config.fields) {
+      if (!f.ref) continue;
+      const v = seeded[f.name];
+      if (!v) continue;
+      const target = findOrgRow(allRows, f.ref, v);
+      if (target) seeded[f.name] = String(target.id);
     }
     return seeded;
   });
@@ -109,10 +121,13 @@ function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onS
       let rows = allRows[field.ref] ?? [];
       // Scope cross-company references to the company this record belongs to,
       // so a form opened under "Rushi Corp" never offers "Khushi Corp" sites.
+      // FKs may spell the company by numeric id or public_id — match either.
       const companyId = values.company_id;
       if (field.ref !== "companies" && companyId !== undefined && companyId !== null && companyId !== "") {
+        const company = findOrgRow(allRows, "companies", companyId);
+        const companyKeys = new Set<string>(company ? orgRowKeys(company) : [String(companyId)]);
         rows = rows.filter(
-          (r) => r.company_id === null || r.company_id === undefined || String(r.company_id) === String(companyId)
+          (r) => r.company_id === null || r.company_id === undefined || companyKeys.has(String(r.company_id))
         );
       }
       // Then narrow by any parent FK already chosen on this form whose column
@@ -123,7 +138,9 @@ function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onS
         if (f.name === field.name || !f.ref) continue;
         const v = values[f.name];
         if (v === undefined || v === null || v === "") continue;
-        rows = rows.filter((r) => r[f.name] === null || r[f.name] === undefined || String(r[f.name]) === String(v));
+        const parent = findOrgRow(allRows, f.ref, v);
+        const parentKeys = new Set<string>(parent ? orgRowKeys(parent) : [String(v)]);
+        rows = rows.filter((r) => r[f.name] === null || r[f.name] === undefined || parentKeys.has(String(r[f.name])));
       }
       const refs = rows.map((r) => ({
         label: `${String(r.code ?? "")} · ${String(r.name ?? r.legal_name ?? "")}`.replace(/ · $/, ""),

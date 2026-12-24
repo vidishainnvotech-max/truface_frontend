@@ -17,7 +17,7 @@ import {
   type OrgEntityConfig,
   type OrgRenderCtx,
 } from "@/config/organization";
-import { countOrgChildren, deleteOrgRow, saveOrgRow } from "@/lib/org-store";
+import { countOrgChildren, deleteOrgRow, orgRowMatchesId, saveOrgRow } from "@/lib/org-store";
 import { cn } from "@/lib/utils";
 import type { OrgEntityKey, OrgRow, OrgRowsByEntity } from "@/types/organization";
 
@@ -52,11 +52,26 @@ function ownerOf(entity: OrgEntityKey, row: OrgRow): { entity: OrgEntityKey; id:
   return null;
 }
 
-function childrenOf(rows: OrgRowsByEntity, parent: OrgEntityKey, parentId: unknown, child: OrgEntityKey): OrgRow[] {
+function childrenOf(rows: OrgRowsByEntity, parent: OrgEntityKey, parentRow: OrgRow, child: OrgEntityKey): OrgRow[] {
   return rows[child].filter((r) => {
     const owner = ownerOf(child, r);
-    return owner !== null && owner.entity === parent && String(owner.id) === String(parentId);
+    return owner !== null && owner.entity === parent && parentMatches(parentRow, owner.id);
   });
+}
+
+/**
+ * A parent row satisfies an owner reference when the FK equals either the
+ * row's numeric `id` or its `public_id` — rows created through the UI store
+ * the parent's ULID, rows created directly through the backend store the
+ * numeric PK, and both must attach to the same node.
+ */
+function parentMatches(parentRow: OrgRow, ownerId: string | number): boolean {
+  return orgRowMatchesId(parentRow, ownerId);
+}
+
+/** True when the owner row referenced by a child is present in the loaded data. */
+function ownerResolves(rows: OrgRowsByEntity, owner: { entity: OrgEntityKey; id: string | number }): boolean {
+  return (rows[owner.entity] ?? []).some((r) => parentMatches(r, owner.id));
 }
 
 /** Ancestor ids along the open path (company → … → direct parent). Ids may be numeric or public_id strings. */
@@ -89,7 +104,7 @@ function OrgTreeNode(props: NodeProps) {
   // Sections render only when they hold records — the Add chips in the node
   // header remain the creation path, keeping empty branches quiet.
   const childGroups = childKeys
-    .map((key) => ({ key, list: childrenOf(rows, entity, row.id, key) }))
+    .map((key) => ({ key, list: childrenOf(rows, entity, row, key) }))
     .filter((g) => g.list.length > 0);
   const totalChildren = childGroups.reduce((sum, g) => sum + g.list.length, 0);
 
@@ -408,7 +423,10 @@ export function OrgStructureTree({ tenantKey, rows, ctx, loading }: OrgStructure
     for (const key of Object.keys(orgEntityConfigs) as OrgEntityKey[]) {
       if (key === "companies" || orgEntityConfigs[key].readOnly) continue;
       for (const row of rows[key]) {
-        if (ownerOf(key, row) === null) nodes.push({ entity: key, row });
+        // Unattached = no parent FK at all, or a parent FK whose row is not
+        // in the loaded data — either way the record must stay visible.
+        const owner = ownerOf(key, row);
+        if (owner === null || !ownerResolves(rows, owner)) nodes.push({ entity: key, row });
       }
     }
     return nodes;
@@ -480,7 +498,7 @@ export function OrgStructureTree({ tenantKey, rows, ctx, loading }: OrgStructure
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">Not linked to a company</p>
                   <p className="text-[11px] uppercase tracking-wider text-foreground-muted">
-                    {rootNodes.length} {rootNodes.length === 1 ? "record" : "records"} created without a company
+                    {rootNodes.length} {rootNodes.length === 1 ? "record" : "records"} without a resolvable company link
                   </p>
                 </div>
                 <span className="ml-auto text-xs text-foreground-muted">Edit a record to attach it to a company.</span>

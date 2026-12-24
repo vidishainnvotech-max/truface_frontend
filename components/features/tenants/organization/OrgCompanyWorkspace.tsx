@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/Toast";
 import { OrgEntityFormModal } from "./OrgEntityFormModal";
 import { orgDetailValue, orgEntityConfigs, orgGroups, type OrgEntityConfig } from "@/config/organization";
-import { countOrgChildren, createOrgRenderCtx, deleteOrgRow, saveOrgRow, useOrgStore } from "@/lib/org-store";
+import { countOrgChildren, createOrgRenderCtx, deleteOrgRow, findOrgRow, orgRowKeys, saveOrgRow, useOrgStore } from "@/lib/org-store";
 import { useAuth } from "@/context/auth-context";
 import type { OrgEntityKey, OrgRow } from "@/types/organization";
 import type { Tenant } from "@/types/tenants";
@@ -168,18 +168,25 @@ export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspacePr
   const router = useRouter();
   const toast = useToast();
   const { user } = useAuth();
-  const { rows, loading } = useOrgStore(tenant.id, user?.tenantId ?? tenant.numericId ?? null);
+  const { rows, loading } = useOrgStore(tenant.id, user?.tenant_id ?? user?.tenantId ?? tenant.numericId ?? null);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
   const [modal, setModal] = React.useState<ModalState | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<{ config: OrgEntityConfig; row: OrgRow } | null>(null);
   const [blockedDelete, setBlockedDelete] = React.useState<{ label: string; children: number } | null>(null);
 
   const backHref = "/architecture";
-  const company = rows.companies.find((r) => String(r.id) === companyId) ?? null;
+  // The URL id may be the numeric PK or the public_id — accept either.
+  const company = findOrgRow(rows, "companies", companyId);
+  // Children may reference the company by numeric id (backend-created rows)
+  // or by public_id (UI-created rows) — accept either.
+  const companyKeys = new Set<string>(company ? orgRowKeys(company) : [companyId]);
 
   const inCompany = (entity: OrgEntityKey): OrgRow[] =>
     rows[entity]
-      .filter((r) => r.company_id !== null && r.company_id !== undefined && String(r.company_id) === companyId)
+      .filter((r) => {
+        const v = r.company_id;
+        return v !== null && v !== undefined && v !== "" && companyKeys.has(String(v));
+      })
       .slice()
       .sort((a, b) => rowTitle(a).localeCompare(rowTitle(b)));
 
@@ -189,7 +196,8 @@ export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspacePr
   const openAdd = (entity: OrgEntityKey) => {
     const config = orgEntityConfigs[entity];
     if (config.readOnly) return;
-    setModal({ config, initial: null, defaults: { company_id: companyId } });
+    // Prefill with the company's canonical id (not the raw URL spelling).
+    setModal({ config, initial: null, defaults: { company_id: company?.id ?? companyId } });
   };
 
   const openEdit = (entity: OrgEntityKey, row: OrgRow) =>
