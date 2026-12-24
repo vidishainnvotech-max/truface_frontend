@@ -33,6 +33,16 @@ import type {
   AttendanceVerification,
   LiveAttendanceEntry,
 } from "@/types/attendance";
+import type {
+  ScreeningFormValues,
+  Visit,
+  VisitApprovalStep,
+  VisitCheckInFormValues,
+  VisitCheckInResult,
+  VisitCheckOutFormValues,
+  VisitCheckOutResult,
+  VisitFormValues,
+} from "@/types/visits";
 
 const KNOWN_ISOLATION: IsolationMode[] = ["shared", "dedicated", "shared-cluster", "dedicated-db", "dedicated-cluster"];
 const KNOWN_STATUS: Status[] = ["active", "inactive", "suspended"];
@@ -1270,5 +1280,159 @@ export function apiAttendanceToDetails(
       sync: "Cloud Synced",
     },
     lifecycle,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Visits — /visits lifecycle (create → submit → approve → screening →        */
+/* check-in → check-out). Tolerant reader: list/detail rows may nest the      */
+/* visitor/host/location or carry them flat.                                  */
+/* -------------------------------------------------------------------------- */
+
+function visitStepToStep(raw: unknown): VisitApprovalStep {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const str = (v: unknown, d = ""): string => (typeof v === "string" && v ? v : d);
+  const nullableStr = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+  return {
+    id: str(r.public_id) || String(numericId(r.id) ?? ""),
+    stepNo: typeof r.step_no === "number" ? r.step_no : 0,
+    approverType: str(r.approver_type),
+    approverUserId: numericId(r.approver_user_id),
+    stepStatus: str(r.step_status),
+    dueAt: nullableStr(r.due_at),
+    actedAt: nullableStr(r.acted_at),
+    decisionCode: nullableStr(r.decision_code),
+    comment: nullableStr(r.comment),
+    recordVersion: typeof r.record_version === "number" ? r.record_version : 1,
+  };
+}
+
+/** Backend visit row → UI Visit. */
+export function apiVisitToVisit(raw: unknown): Visit {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const str = (v: unknown, d = ""): string => (typeof v === "string" && v ? v : d);
+  const obj = (v: unknown): Record<string, unknown> | null =>
+    v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  const visitor = obj(r.visitor);
+  const host = obj(r.host_employee) ?? obj(r.host);
+  const location = obj(r.location);
+  const guests = Array.isArray(r.guests) ? r.guests : [];
+  return {
+    id: str(r.public_id) || String(numericId(r.id) ?? ""),
+    numericId: numericId(r.id),
+    tenantId: numericId(r.tenant_id),
+    visitType: str(r.visit_type, "visitor"),
+    visitStatus: str(r.visit_status, "draft"),
+    purposeCode: str(r.purpose_code),
+    purposeDescription: str(r.purpose_description),
+    plannedStart: str(r.planned_start),
+    plannedEnd: str(r.planned_end),
+    escortRequired: r.escort_required === true || r.escort_required === 1 || r.escort_required === "1",
+    visitorFullName:
+      str(visitor?.full_name) || str(r.visitor_full_name) || str(r.full_name) || str(r.visitor_name),
+    visitorMobile: str(visitor?.mobile) || str(r.visitor_mobile) || str(r.mobile),
+    visitorEmail: str(visitor?.email) || str(r.visitor_email) || str(r.email),
+    hostEmployeePublicId:
+      str(r.host_employee_public_id) || str(host?.public_id) || str(r.host_public_id),
+    hostEmployeeName: str(r.host_employee_name) || str(host?.name) || undefined,
+    locationPublicId: str(r.location_public_id) || str(location?.public_id) || str(r.location_id),
+    locationName: str(r.location_name) || str(location?.name) || undefined,
+    guestsCount: guests.length,
+    approvalSteps: Array.isArray(r.approval_steps) ? r.approval_steps.map(visitStepToStep) : [],
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/** datetime-local ("2026-12-24T10:00") → ISO string the backend accepts. */
+function toIsoLocal(value: string): string {
+  const t = value.trim();
+  if (!t) return t;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? t : d.toISOString();
+}
+
+/** Visit create form → POST /visits payload (contract from API sheet row 204). */
+export function visitFormToApiPayload(values: VisitFormValues): Record<string, unknown> {
+  const text = (v: string): string | null => {
+    const t = v.trim();
+    return t === "" ? null : t;
+  };
+  return {
+    visitor: {
+      full_name: text(values.fullName),
+      mobile: text(values.mobile),
+      email: text(values.email),
+    },
+    host_employee_public_id: text(values.hostEmployeePublicId),
+    location_public_id: text(values.locationPublicId),
+    visit_type: values.visitType,
+    purpose_code: values.purposeCode,
+    purpose_description: text(values.purposeDescription),
+    planned_start: values.plannedStart ? toIsoLocal(values.plannedStart) : null,
+    planned_end: values.plannedEnd ? toIsoLocal(values.plannedEnd) : null,
+    escort_required: values.escortRequired,
+    guests: [],
+  };
+}
+
+/** Screening form → POST /visits/{id}/screening payload. */
+export function screeningFormToApiPayload(values: ScreeningFormValues): Record<string, unknown> {
+  const text = (v: string): string | null => {
+    const t = v.trim();
+    return t === "" ? null : t;
+  };
+  return {
+    check_type: values.checkType,
+    provider_code: values.providerCode,
+    result_code: values.resultCode,
+    risk_level: values.riskLevel,
+    evidence_reference: text(values.evidenceReference),
+  };
+}
+
+/** Check-in form → POST /visits/{id}/check-in payload. */
+export function visitCheckInToApiPayload(values: VisitCheckInFormValues): Record<string, unknown> {
+  const gid = Number(values.accessGroupId);
+  return {
+    credential_type: values.credentialType,
+    badge_printed: values.badgePrinted,
+    orientation_completed: values.orientationCompleted,
+    access_group_id: Number.isFinite(gid) && values.accessGroupId.trim() !== "" ? gid : null,
+  };
+}
+
+/** Check-out form → POST /visits/{id}/check-out payload. */
+export function visitCheckOutToApiPayload(values: VisitCheckOutFormValues): Record<string, unknown> {
+  const notes = values.notes.trim();
+  return {
+    checkout_reason: values.checkoutReason,
+    notes: notes === "" ? null : notes,
+  };
+}
+
+/** Check-in response `data` → typed result (credential_secret is one-time). */
+export function apiVisitCheckInResult(raw: unknown): VisitCheckInResult {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  return {
+    visitPublicId: str(r.visit_public_id),
+    checkinSessionPublicId: str(r.checkin_session_public_id),
+    credentialPublicId: str(r.credential_public_id),
+    credentialSecret: str(r.credential_secret),
+    accessGrantId: numericId(r.access_grant_id),
+    accessGrantStatus: str(r.access_grant_status),
+  };
+}
+
+/** Check-out response `data` → typed result. */
+export function apiVisitCheckOutResult(raw: unknown): VisitCheckOutResult {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  return {
+    visitPublicId: str(r.visit_public_id),
+    visitStatus: str(r.visit_status),
+    credentialStatus: str(r.credential_status),
+    accessGrantStatus: str(r.access_grant_status),
   };
 }
