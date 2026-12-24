@@ -298,3 +298,551 @@ export function employeeGroupToApiPayload(values: EmployeeGroupFormValues): Reco
     settings,
   };
 }
+
+function numericId(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Legal entities — org entity backed by POST/PUT /legal-entities.             */
+/* -------------------------------------------------------------------------- */
+
+/** Backend legal-entity row → generic OrgRow. Numeric PK may be `id` or
+ * `legal_entity_id`; otherwise public_id keeps the row addressable. */
+export function apiLegalEntityToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.legal_entity_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built legal-entity OrgRow → POST/PUT /legal-entities payload.
+ * company_id is the numeric company PK (or a public id the BFF resolves).
+ * tenant_id is NOT included — the BFF resolves it from tenant_public_id.
+ */
+export function legalEntityRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    code: text("code"),
+    legal_name: text("legal_name"),
+    registration_number: text("registration_number"),
+    tax_identifier: text("tax_identifier"),
+    email: text("email"),
+    phone: text("phone"),
+    address_line_1: text("address_line_1"),
+    address_line_2: text("address_line_2"),
+    city: text("city"),
+    state_code: text("state_code"),
+    country_code: text("country_code") ?? "IN",
+    postal_code: text("postal_code"),
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Business units — org entity backed by POST/PUT /business-units.             */
+/* -------------------------------------------------------------------------- */
+
+/** Backend business-unit row → generic OrgRow. Numeric PK may be `id` or
+ * `business_unit_id`; otherwise public_id keeps the row addressable. */
+export function apiBusinessUnitToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.business_unit_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built business-unit OrgRow → POST/PUT /business-units payload.
+ * company_id / parent_business_unit_id may be numeric PKs or public ids the
+ * BFF resolves. tenant_id is NOT included — the BFF resolves it from
+ * tenant_public_id.
+ */
+export function businessUnitRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const sort = Number(row.sort_order ?? 0);
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    parent_business_unit_id: numericId(row.parent_business_unit_id) ?? text("parent_business_unit_id"),
+    code: text("code"),
+    name: text("name"),
+    description: text("description"),
+    sort_order: Number.isFinite(sort) ? sort : 0,
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Branches — org entity backed by POST/PUT /branches.                         */
+/* -------------------------------------------------------------------------- */
+
+/** Backend branch row → generic OrgRow. Numeric PK may be `id` or `branch_id`. */
+export function apiBranchToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.branch_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built branch OrgRow → POST/PUT /branches payload.
+ * company_id / legal_entity_id / business_unit_id may be numeric PKs or
+ * public ids the BFF resolves. tenant_id is NOT included — the BFF resolves
+ * it from tenant_public_id.
+ */
+export function branchRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    legal_entity_id: numericId(row.legal_entity_id) ?? text("legal_entity_id"),
+    business_unit_id: numericId(row.business_unit_id) ?? text("business_unit_id"),
+    code: text("code"),
+    name: text("name"),
+    timezone: text("timezone"),
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Locations — org entity backed by POST/PUT /locations.                       */
+/* -------------------------------------------------------------------------- */
+
+/** Backend location row → generic OrgRow. Numeric PK may be `id` or `location_id`. */
+export function apiLocationToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.location_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built location OrgRow → POST/PUT /locations payload.
+ * company_id / business_unit_id / plant_id / branch_id / parent_location_id
+ * may be numeric PKs or public ids the BFF resolves. tenant_id is NOT
+ * included — the BFF resolves it from tenant_public_id. Boolean flags are
+ * passed through as real booleans; coordinate/radius fields as numbers.
+ */
+export function locationRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const num = (key: string): number | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const bool = (key: string): boolean => row[key] === true || row[key] === "1";
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    business_unit_id: numericId(row.business_unit_id) ?? text("business_unit_id"),
+    plant_id: numericId(row.plant_id) ?? text("plant_id"),
+    branch_id: numericId(row.branch_id) ?? text("branch_id"),
+    parent_location_id: numericId(row.parent_location_id) ?? text("parent_location_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    location_kind: text("location_kind"),
+    address_line_1: text("address_line_1"),
+    address_line_2: text("address_line_2"),
+    city: text("city"),
+    state_code: text("state_code"),
+    country_code: text("country_code"),
+    postal_code: text("postal_code"),
+    latitude: num("latitude"),
+    longitude: num("longitude"),
+    default_geofence_radius_m: num("default_geofence_radius_m"),
+    timezone: text("timezone"),
+    attendance_enabled: bool("attendance_enabled"),
+    access_control_enabled: bool("access_control_enabled"),
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Buildings — org entity backed by POST/PUT /buildings.                       */
+/* -------------------------------------------------------------------------- */
+
+/** Backend building row → generic OrgRow. Numeric PK may be `id` or `building_id`. */
+export function apiBuildingToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.building_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built building OrgRow → POST/PUT /buildings payload.
+ * company_id / location_id may be numeric PKs or public ids the BFF
+ * resolves. tenant_id is NOT included — the BFF resolves it from
+ * tenant_public_id.
+ */
+export function buildingRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    description: text("description"),
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Floors — org entity backed by POST/PUT /floors.                             */
+/* -------------------------------------------------------------------------- */
+
+/** Backend floor row → generic OrgRow. Numeric PK may be `id` or `floor_id`. */
+export function apiFloorToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.floor_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built floor OrgRow → POST/PUT /floors payload. level_number and
+ * sort_order stay numeric; tenant_id is NOT included — the BFF resolves it
+ * from tenant_public_id.
+ */
+export function floorRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const num = (key: string, fallback = 0): number => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    building_id: numericId(row.building_id) ?? text("building_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    level_number: num("level_number", 0),
+    sort_order: num("sort_order", 0),
+    status: text("status") ?? "active",
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Zones — org entity backed by POST/PUT /zones.                               */
+/* -------------------------------------------------------------------------- */
+
+/** Backend zone row → generic OrgRow. Numeric PK may be `id` or `zone_id`. */
+export function apiZoneToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.zone_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built zone OrgRow → POST/PUT /zones payload. is_restricted stays a
+ * real boolean; capacity numeric; tenant_id is NOT included — the BFF
+ * resolves it from tenant_public_id.
+ */
+export function zoneRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const num = (key: string): number | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    building_id: numericId(row.building_id) ?? text("building_id"),
+    floor_id: numericId(row.floor_id) ?? text("floor_id"),
+    parent_zone_id: numericId(row.parent_zone_id) ?? text("parent_zone_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    zone_type: text("zone_type"),
+    is_restricted: row.is_restricted === true || row.is_restricted === "1",
+    capacity: num("capacity"),
+    status: text("status") ?? "active",
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Gates — org entity backed by POST/PUT /gates.                               */
+/* -------------------------------------------------------------------------- */
+
+/** Backend gate row → generic OrgRow. Numeric PK may be `id` or `gate_id`. */
+export function apiGateToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.gate_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built gate OrgRow → POST/PUT /gates payload — matches the backend
+ * contract: direction_mode, attendance_enabled, access_control_enabled and
+ * is_emergency_exit are first-class columns; boolean flags are sent as real
+ * booleans. tenant_id is NOT included — the BFF resolves it from
+ * tenant_public_id.
+ */
+export function gateRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const bool = (key: string): boolean => row[key] === true || row[key] === "1";
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    building_id: numericId(row.building_id) ?? text("building_id"),
+    floor_id: numericId(row.floor_id) ?? text("floor_id"),
+    zone_id: numericId(row.zone_id) ?? text("zone_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    gate_type: text("gate_type"),
+    direction_mode: text("direction_mode"),
+    attendance_enabled: bool("attendance_enabled"),
+    access_control_enabled: bool("access_control_enabled"),
+    is_emergency_exit: bool("is_emergency_exit"),
+    status: text("status") ?? "active",
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Doors — org entity backed by POST/PUT /doors.                               */
+/* -------------------------------------------------------------------------- */
+
+/** Backend door row → generic OrgRow. Numeric PK may be `id` or `door_id`. */
+export function apiDoorToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.door_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built door OrgRow → POST/PUT /doors payload — matches the backend
+ * contract: direction_mode, normally_locked, requires_liveness,
+ * anti_passback_enabled and held_open_timeout_seconds are first-class
+ * columns; boolean flags are sent as real booleans. tenant_id is NOT
+ * included — the BFF resolves it from tenant_public_id.
+ */
+export function doorRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const bool = (key: string): boolean => row[key] === true || row[key] === "1";
+  const num = (key: string, fallback: number): number => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    gate_id: numericId(row.gate_id) ?? text("gate_id"),
+    building_id: numericId(row.building_id) ?? text("building_id"),
+    floor_id: numericId(row.floor_id) ?? text("floor_id"),
+    zone_id: numericId(row.zone_id) ?? text("zone_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    door_type: text("door_type"),
+    direction_mode: text("direction_mode"),
+    fail_mode: text("fail_mode"),
+    normally_locked: bool("normally_locked"),
+    requires_liveness: bool("requires_liveness"),
+    anti_passback_enabled: bool("anti_passback_enabled"),
+    held_open_timeout_seconds: num("held_open_timeout_seconds", 30),
+    status: text("status") ?? "active",
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Departments — org entity backed by POST/PUT /departments.                   */
+/* -------------------------------------------------------------------------- */
+
+/** Backend department row → generic OrgRow. Numeric PK may be `id` or `department_id`. */
+export function apiDepartmentToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.department_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built department OrgRow → POST/PUT /departments payload.
+ * company_id / business_unit_id / plant_id / branch_id / location_id /
+ * parent_department_id may be numeric PKs or public ids the BFF resolves.
+ * tenant_id is NOT included — the BFF resolves it from tenant_public_id.
+ * department_type is not on the form as a free value yet — defaults to the
+ * backend's documented "internal".
+ */
+export function departmentRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const sort = Number(row.sort_order ?? 0);
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    business_unit_id: numericId(row.business_unit_id) ?? text("business_unit_id"),
+    plant_id: numericId(row.plant_id) ?? text("plant_id"),
+    branch_id: numericId(row.branch_id) ?? text("branch_id"),
+    location_id: numericId(row.location_id) ?? text("location_id"),
+    parent_department_id: numericId(row.parent_department_id) ?? text("parent_department_id"),
+    code: text("code"),
+    name: text("name"),
+    reference_id: text("reference_id"),
+    department_type: text("department_type") ?? "internal",
+    description: text("description"),
+    sort_order: Number.isFinite(sort) ? sort : 0,
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+    settings: {},
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Grades — org entity backed by POST/PUT /grades.                             */
+/* -------------------------------------------------------------------------- */
+
+/** Backend grade row → generic OrgRow. Numeric PK may be `id` or `grade_id`. */
+export function apiGradeToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.grade_id);
+  if (id !== null) return { ...r, id };
+  return { ...r, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built grade OrgRow → POST/PUT /grades payload — matches the backend
+ * contract (code, name, rank_order, description, status, effective dates).
+ * tenant_id is NOT included — the BFF resolves it from tenant_public_id.
+ */
+export function gradeRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const rank = Number(row.rank_order ?? 1);
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    code: text("code"),
+    name: text("name"),
+    rank_order: Number.isFinite(rank) ? rank : 1,
+    description: text("description"),
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Designations — org entity backed by POST/PUT /designations.                 */
+/* -------------------------------------------------------------------------- */
+
+/** Backend designation row → generic OrgRow. Numeric PK may be `id` or `designation_id`. */
+export function apiDesignationToOrgRow(raw: unknown): OrgRow {
+  const r = (raw && typeof raw === "object" ? raw : {}) as OrgRow;
+  const id = numericId(r.id) ?? numericId(r.designation_id);
+  // The API names the job title `title`; the UI column/config reads `name`.
+  const title = typeof r.title === "string" && r.title ? r.title : undefined;
+  const row: OrgRow = title !== undefined ? { ...r, name: title } : { ...r };
+  row.is_managerial = row.is_managerial === true || row.is_managerial === 1 || row.is_managerial === "1";
+  if (id !== null) return { ...row, id };
+  return { ...row, id: r.public_id ?? "" };
+}
+
+/**
+ * Modal-built designation OrgRow → POST/PUT /designations payload — matches
+ * the backend contract: `title` (UI stores it as `name`), `is_managerial` and
+ * `grade_id` are first-class columns. tenant_id is NOT included — the BFF
+ * resolves it from tenant_public_id.
+ */
+export function designationRowToApiPayload(row: OrgRow): Record<string, unknown> {
+  const text = (key: string): string | null => {
+    const v = row[key];
+    if (v === null || v === undefined || v === "") return null;
+    return String(v);
+  };
+  const bool = (key: string): boolean =>
+    row[key] === true || row[key] === 1 || row[key] === "1";
+  const sort = Number(row.sort_order ?? 0);
+  return {
+    company_id: numericId(row.company_id) ?? text("company_id"),
+    grade_id: numericId(row.grade_id) ?? text("grade_id"),
+    code: text("code"),
+    title: text("name"),
+    description: text("description"),
+    is_managerial: bool("is_managerial"),
+    sort_order: Number.isFinite(sort) ? sort : 0,
+    status: text("status") ?? "active",
+    effective_from: text("effective_from"),
+    effective_to: text("effective_to"),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Devices — module entity backed by POST/PUT /devices.                        */
+/* -------------------------------------------------------------------------- */

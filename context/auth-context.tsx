@@ -5,6 +5,8 @@ import { ApiError } from "@/lib/api/errors";
 
 export interface AuthUser {
   id?: number;
+  /** Numeric tenant id from the login response, when the backend provides it. */
+  tenantId?: number | null;
   name: string;
   email: string;
   role: string;

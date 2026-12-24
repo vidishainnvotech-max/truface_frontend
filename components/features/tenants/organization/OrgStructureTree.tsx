@@ -462,8 +462,8 @@ export function OrgStructureTree({ tenantKey, rows, ctx, loading }: OrgStructure
               onView={(entity, row) =>
                 router.push(
                   entity === "companies"
-                    ? `/tenants/${tenantKey}/architecture/company/${String(row.id)}`
-                    : `/tenants/${tenantKey}/architecture/${entity}/${String(row.id)}`
+                    ? `/architecture/company/${String(row.id)}`
+                    : `/architecture/${entity}/${String(row.id)}`
                 )
               }
               onDelete={openDelete}
@@ -500,7 +500,7 @@ export function OrgStructureTree({ tenantKey, rows, ctx, loading }: OrgStructure
                     onToggle={onToggle}
                     onAdd={openAdd}
                     onEdit={openEdit}
-                    onView={(e, r) => router.push(`/tenants/${tenantKey}/architecture/${e}/${String(r.id)}`)}
+                    onView={(e, r) => router.push(`/architecture/${e}/${String(r.id)}`)}
                     onDelete={openDelete}
                   />
                 ))}

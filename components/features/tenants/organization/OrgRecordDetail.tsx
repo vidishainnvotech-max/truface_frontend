@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Feedback";
 import { orgEntityConfigs, orgDetailValue } from "@/config/organization";
 import { createOrgRenderCtx, useOrgStore } from "@/lib/org-store";
+import { useAuth } from "@/context/auth-context";
 import { cn, formatDate } from "@/lib/utils";
 import type { OrgEntityKey } from "@/types/organization";
 import type { Tenant } from "@/types/tenants";
@@ -24,12 +25,13 @@ export interface OrgRecordDetailProps {
 /** Read-only detail page for one organization record (companies → doors). */
 export function OrgRecordDetail({ tenant, entity, recordId }: OrgRecordDetailProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const config = orgEntityConfigs[entity];
-  const { rows, loading } = useOrgStore(tenant.id);
+  const { rows, loading } = useOrgStore(tenant.id, user?.tenantId ?? tenant.numericId ?? null);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
   const record = rows[entity].find((r) => String(r.id) === recordId) ?? null;
 
-  const backHref = `/tenants/${tenant.id}/architecture`;
+  const backHref = "/architecture";
   const heading = record
     ? `${config.singular} ${String(record.code ?? record.name ?? record.legal_name ?? `#${recordId}`)}`
     : config.singular;
@@ -47,8 +49,6 @@ export function OrgRecordDetail({ tenant, entity, recordId }: OrgRecordDetailPro
   return (
     <DashboardLayout
       breadcrumbs={[
-        { label: "Tenants", href: "/tenants" },
-        { label: tenant.name, href: `/tenants/${tenant.id}` },
         { label: "Architecture", href: backHref },
         { label: config.label, href: backHref },
         { label: heading },

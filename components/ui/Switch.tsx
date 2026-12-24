@@ -32,6 +32,8 @@ export function Switch({
 }: SwitchProps) {
   const autoId = React.useId();
   const switchId = id ?? autoId;
+  const labelId = `${switchId}-label`;
+  const hasText = Boolean(label || description);
 
   const track = size === "sm" ? "h-5 w-9" : "h-6 w-11";
   const thumb = size === "sm" ? "h-4 w-4" : "h-5 w-5";
@@ -43,6 +45,7 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-labelledby={hasText ? labelId : undefined}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
@@ -62,13 +65,17 @@ export function Switch({
     </button>
   );
 
-  if (!label && !description) return toggle;
+  if (!hasText) return toggle;
 
   const text = (
-    <label htmlFor={switchId} className="flex flex-col leading-tight cursor-pointer">
+    <span
+      id={labelId}
+      onClick={() => onChange(!checked)}
+      className="flex flex-col leading-tight cursor-pointer"
+    >
       {label && <span className="text-sm font-medium text-foreground">{label}</span>}
       {description && <span className="text-xs text-foreground-muted">{description}</span>}
-    </label>
+    </span>
   );
 
   return (

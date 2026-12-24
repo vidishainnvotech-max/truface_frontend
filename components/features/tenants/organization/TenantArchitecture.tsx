@@ -6,6 +6,7 @@ import { PageHeader, ConnectionBadge } from "@/components/common";
 import { Card } from "@/components/ui/Card";
 import { OrgStructureTree } from "./OrgStructureTree";
 import { createOrgRenderCtx, useOrgStore } from "@/lib/org-store";
+import { useAuth } from "@/context/auth-context";
 import type { Tenant } from "@/types/tenants";
 
 export interface TenantArchitectureProps {
@@ -18,16 +19,16 @@ export interface TenantArchitectureProps {
  * the org store — everything is set up directly, no approval queue.
  */
 export function TenantArchitecture({ tenant }: TenantArchitectureProps) {
-  const { rows, loading } = useOrgStore(tenant.id);
+  const { user } = useAuth();
+  // Numeric tenant id from the login session — fall back to the tenant's own
+  // numeric id. All org tables load with `?tenant_id={n}` (never the public id).
+  const tenantNumericId = user?.tenantId ?? tenant.numericId ?? null;
+  const { rows, loading } = useOrgStore(tenant.id, tenantNumericId);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
 
   return (
     <DashboardLayout
-      breadcrumbs={[
-        { label: "Tenants", href: "/tenants" },
-        { label: tenant.name, href: `/tenants/${tenant.id}` },
-        { label: "Architecture" },
-      ]}
+      breadcrumbs={[{ label: "Architecture" }]}
     >
       <div className="flex flex-col gap-6">
         <PageHeader

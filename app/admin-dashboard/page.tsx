@@ -11,6 +11,7 @@ import {
   Clock,
   CreditCard,
   Fingerprint,
+  LayoutGrid,
   MapPin,
   MonitorOff,
   Plus,
@@ -45,6 +46,7 @@ const quickActions: Array<
   { label: "Add Employee", icon: Plus, primary: true, modal: "employee" },
   { label: "Add Location", icon: Plus, primary: true, modal: "location" },
   { label: "View Attendance", icon: Search, primary: false, href: "/attendance" },
+  { label: "View Architecture", icon: LayoutGrid, primary: false, href: "/architecture" },
   { label: "Generate Report", icon: CalendarDays, primary: false, modal: "report" },
 ];
 

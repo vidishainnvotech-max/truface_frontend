@@ -7,6 +7,7 @@ import { Input, fieldBase, fieldSizes } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { FormField, FormActions } from "@/components/common/Form";
 import { generatePublicId, nextOrgId } from "@/lib/mock-org-data";
+import { API_BACKED_ENTITIES } from "@/lib/org-store";
 import { ApiError } from "@/lib/api/errors";
 import type { OrgEntityConfig, OrgFieldDef } from "@/config/organization";
 import type { OrgFormValues, OrgRow, OrgRowsByEntity } from "@/types/organization";
@@ -144,9 +145,12 @@ function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onS
     try {
       const now = new Date().toISOString();
       const isClosure = config.key === "department_hierarchy";
-      const isApiBacked = config.key === "companies";
-      // API-backed entities (companies): the server assigns id/public_id/
-      // created_at and the BFF resolves tenant_id — only seed local identity.
+      const isApiBacked = API_BACKED_ENTITIES.includes(config.key);
+      // API-backed entities (companies, legal entities, business units,
+      // branches, locations, buildings, floors, zones, gates, doors,
+      // departments, grades, designations): the server assigns
+      // id/public_id/created_at and the BFF resolves tenant_id — only seed
+      // local identity for the in-memory tables.
       const base: OrgRow = initial
         ? { ...initial }
         : {

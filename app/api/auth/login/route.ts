@@ -15,6 +15,16 @@ function pickString(source: Record<string, unknown> | null, ...keys: string[]): 
   return null;
 }
 
+function pickNumber(source: Record<string, unknown> | null, ...keys: string[]): number | null {
+  if (!source) return null;
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  }
+  return null;
+}
+
 export async function POST(req: Request) {
   let payload: LoginPayload;
   try {
@@ -56,9 +66,16 @@ export async function POST(req: Request) {
   const name = pickString(apiUser, "name", "full_name") ?? pickString(apiUser, "username") ?? identifier;
   const email = pickString(apiUser, "email") ?? identifier;
   const role = pickString(apiUser, "role", "roles") ?? "Admin";
+  // Keep both the user id and the tenant id from the login response — use
+  // whichever the backend provides (user object, wrapped data, or root).
+  const tenantId =
+    pickNumber(apiUser, "tenant_id", "tenantId") ??
+    pickNumber(nested, "tenant_id", "tenantId") ??
+    pickNumber(root, "tenant_id", "tenantId");
 
   const user: SessionUser = {
     id: typeof apiUser.id === "number" ? apiUser.id : undefined,
+    tenantId,
     name,
     email,
     role,

@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { OrgEntityFormModal } from "./OrgEntityFormModal";
 import { orgDetailValue, orgEntityConfigs, orgGroups, type OrgEntityConfig } from "@/config/organization";
 import { countOrgChildren, createOrgRenderCtx, deleteOrgRow, saveOrgRow, useOrgStore } from "@/lib/org-store";
+import { useAuth } from "@/context/auth-context";
 import type { OrgEntityKey, OrgRow } from "@/types/organization";
 import type { Tenant } from "@/types/tenants";
 import type { Status } from "@/types/common";
@@ -166,13 +167,14 @@ interface ModalState {
 export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspaceProps) {
   const router = useRouter();
   const toast = useToast();
-  const { rows, loading } = useOrgStore(tenant.id);
+  const { user } = useAuth();
+  const { rows, loading } = useOrgStore(tenant.id, user?.tenantId ?? tenant.numericId ?? null);
   const ctx = React.useMemo(() => createOrgRenderCtx(rows), [rows]);
   const [modal, setModal] = React.useState<ModalState | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<{ config: OrgEntityConfig; row: OrgRow } | null>(null);
   const [blockedDelete, setBlockedDelete] = React.useState<{ label: string; children: number } | null>(null);
 
-  const backHref = `/tenants/${tenant.id}/architecture`;
+  const backHref = "/architecture";
   const company = rows.companies.find((r) => String(r.id) === companyId) ?? null;
 
   const inCompany = (entity: OrgEntityKey): OrgRow[] =>
@@ -231,7 +233,7 @@ export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspacePr
   };
 
   const onView = (entity: OrgEntityKey, row: OrgRow) =>
-    router.push(`/tenants/${tenant.id}/architecture/${entity}/${String(row.id)}`);
+    router.push(`/architecture/${entity}/${String(row.id)}`);
 
   const overviewFields = company
     ? (() => {
@@ -251,8 +253,6 @@ export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspacePr
   return (
     <DashboardLayout
       breadcrumbs={[
-        { label: "Tenants", href: "/tenants" },
-        { label: tenant.name, href: `/tenants/${tenant.id}` },
         { label: "Architecture", href: backHref },
         { label: companyHeading },
       ]}

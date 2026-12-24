@@ -6,6 +6,8 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 export interface SessionUser {
   id?: number;
+  /** Numeric tenant id from the login response — used to scope org entity APIs. */
+  tenantId?: number | null;
   name: string;
   email: string;
   role: string;
@@ -165,8 +167,9 @@ export async function resolveTenantNumericId(token: string, tenantPublicId: stri
   }
   if (!up.ok) return null;
   const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
-  const id = data?.id;
+  const id = data?.id ?? data?.tenant_id;
   if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
   return null;
 }
 
@@ -179,4 +182,276 @@ export function configuredTenantId(): number | null {
   if (!raw) return null;
   const value = Number(raw);
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Resolve a company's numeric backend id from its public id (ULID) by calling
+ * GET /companies/{public_id}. Child org entities (legal entities, …) require
+ * the numeric company_id in their payload.
+ */
+export async function resolveCompanyNumericId(token: string, companyPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/companies/${encodeURIComponent(companyPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.company_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a business unit's numeric backend id from its public id (ULID) by
+ * calling GET /business-units/{public_id}. Parent references
+ * (parent_business_unit_id) may arrive as a ULID when the parent row had no
+ * numeric id. Optional tenant/company ids are forwarded as query params to
+ * match the backend's scoped single-record lookup.
+ */
+export async function resolveBusinessUnitNumericId(
+  token: string,
+  businessUnitPublicId: string,
+  opts: { tenantId?: number | null; companyId?: number | null } = {}
+): Promise<number | null> {
+  const params = new URLSearchParams();
+  if (opts.tenantId !== null && opts.tenantId !== undefined) params.set("tenant_id", String(opts.tenantId));
+  if (opts.companyId !== null && opts.companyId !== undefined) params.set("company_id", String(opts.companyId));
+  const qs = params.toString();
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/business-units/${encodeURIComponent(businessUnitPublicId)}${qs ? `?${qs}` : ""}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.business_unit_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a legal entity's numeric backend id from its public id (ULID) by
+ * calling GET /legal-entities/{public_id}. Child org entities (branches, …)
+ * reference legal entities by legal_entity_id, which may arrive as a ULID.
+ */
+export async function resolveLegalEntityNumericId(token: string, legalEntityPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/legal-entities/${encodeURIComponent(legalEntityPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.legal_entity_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a plant's numeric backend id from its public id (ULID) by calling
+ * GET /plants/{public_id}. Locations/departments reference plants by plant_id.
+ */
+export async function resolvePlantNumericId(token: string, plantPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/plants/${encodeURIComponent(plantPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.plant_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a branch's numeric backend id from its public id (ULID) by calling
+ * GET /branches/{public_id}. Locations/departments reference branches by
+ * branch_id, which may arrive as a ULID.
+ */
+export async function resolveBranchNumericId(token: string, branchPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/branches/${encodeURIComponent(branchPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.branch_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a location's numeric backend id from its public id (ULID) by
+ * calling GET /locations/{public_id}. Departments (location_id) and child
+ * locations (parent_location_id) reference locations this way.
+ */
+export async function resolveLocationNumericId(token: string, locationPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/locations/${encodeURIComponent(locationPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.location_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a department's numeric backend id from its public id (ULID) by
+ * calling GET /departments/{public_id}. Parent references
+ * (parent_department_id) may arrive as a ULID.
+ */
+export async function resolveDepartmentNumericId(token: string, departmentPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/departments/${encodeURIComponent(departmentPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.department_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a building's numeric backend id from its public id (ULID) by
+ * calling GET /buildings/{public_id}. Floors/zones/doors reference buildings
+ * by building_id, which may arrive as a ULID.
+ */
+export async function resolveBuildingNumericId(token: string, buildingPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/buildings/${encodeURIComponent(buildingPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.building_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a floor's numeric backend id from its public id (ULID) by calling
+ * GET /floors/{public_id}. Zones/doors reference floors by floor_id.
+ */
+export async function resolveFloorNumericId(token: string, floorPublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/floors/${encodeURIComponent(floorPublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.floor_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a zone's numeric backend id from its public id (ULID) by calling
+ * GET /zones/{public_id}. Doors/gates reference zones by zone_id; zones
+ * reference other zones via parent_zone_id.
+ */
+export async function resolveZoneNumericId(token: string, zonePublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/zones/${encodeURIComponent(zonePublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.zone_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+/**
+ * Resolve a gate's numeric backend id from its public id (ULID) by calling
+ * GET /gates/{public_id}. Doors reference their controlling gate by gate_id.
+ */
+export async function resolveGateNumericId(token: string, gatePublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/gates/${encodeURIComponent(gatePublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.gate_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+export async function resolveGradeNumericId(token: string, gradePublicId: string): Promise<number | null> {
+  let up: UpstreamResult;
+  try {
+    up = await apiFetch(`/grades/${encodeURIComponent(gradePublicId)}`, { token });
+  } catch {
+    return null;
+  }
+  if (!up.ok) return null;
+  const data = (up.body?.data ?? up.body) as Record<string, unknown> | null;
+  const id = data?.grade_id ?? data?.id;
+  if (typeof id === "number" && Number.isFinite(id)) return id;
+  if (typeof id === "string" && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
+export function isNumericId(value: unknown): boolean {
+  return typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value));
+}
+
+export type FkResolveResult = { ok: true; value: number | null } | { ok: false; response: NextResponse };
+
+/**
+ * Resolve one optional numeric FK on an org-entity payload: null/empty stays
+ * null, numeric values pass through, ULIDs are resolved server-side via the
+ * entity's `resolve*NumericId` helper. Returns a 404 NextResponse when the
+ * referenced row cannot be resolved.
+ */
+export async function resolveOptionalFk(
+  token: string,
+  value: unknown,
+  label: string,
+  resolve: (token: string, publicId: string) => Promise<number | null>
+): Promise<FkResolveResult> {
+  if (value === null || value === undefined || value === "") return { ok: true, value: null };
+  if (isNumericId(value)) return { ok: true, value: Number(value) };
+  const id = await resolve(token, String(value));
+  if (id === null) {
+    return {
+      ok: false,
+      response: NextResponse.json({ success: false, message: `${label} not found.` }, { status: 404 }),
+    };
+  }
+  return { ok: true, value: id };
 }
