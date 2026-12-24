@@ -70,3 +70,34 @@ export interface AttendanceDetails {
   punch: AttendancePunchInfo;
   lifecycle: AttendanceLifecycleStep[];
 }
+
+/**
+ * Backend attendance row (POST /attendance/check-in response `data`).
+ * Dates are ISO strings; check_out fields stay null until check-out.
+ */
+export interface AttendanceApiRecord {
+  /** Attendance public id (ULID). */
+  id: string;
+  numericId: number | null;
+  tenantId: number | null;
+  employeeId: number | null;
+  employeePublicId: string;
+  /** Present only when the backend enriches list/detail rows. */
+  employeeName?: string;
+  department?: string;
+  location?: string;
+  attendanceDate: string;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  checkInSource: string | null;
+  checkOutSource: string | null;
+  devicePublicId: string | null;
+  status: string;
+  lateMinutes: number;
+  earlyDepartureMinutes: number;
+  workedMinutes: number;
+  remarks: string | null;
+  recordVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}

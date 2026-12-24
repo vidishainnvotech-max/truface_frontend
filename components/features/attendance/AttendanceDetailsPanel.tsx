@@ -12,6 +12,8 @@ import type { AttendanceDetails } from "@/types/attendance";
 
 export interface AttendanceDetailsPanelProps {
   details: AttendanceDetails;
+  /** Optional actions (e.g. check-out) rendered in the footer link row. */
+  actions?: React.ReactNode;
 }
 
 function LifecycleTimeline({ steps }: { steps: AttendanceDetails["lifecycle"] }) {
@@ -71,7 +73,7 @@ function PunchField({ label, value, tone }: { label: string; value: string; tone
   );
 }
 
-export function AttendanceDetailsPanel({ details }: AttendanceDetailsPanelProps) {
+export function AttendanceDetailsPanel({ details, actions }: AttendanceDetailsPanelProps) {
   const { record, profile, punch, lifecycle } = details;
 
   return (
@@ -179,6 +181,7 @@ export function AttendanceDetailsPanel({ details }: AttendanceDetailsPanelProps)
         <Link href="/attendance/live" className="text-xs font-semibold text-cta hover:underline">
           Live Monitoring Terminal
         </Link>
+        {actions}
         <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-foreground-muted">
           <Fingerprint className="h-3.5 w-3.5" />
           Record verified with SHA-256 fingerprint matching {record.employeeId}

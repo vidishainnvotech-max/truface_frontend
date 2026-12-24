@@ -24,6 +24,15 @@ import type {
   DeviceScanMode,
   DeviceType,
 } from "@/types/devices";
+import type {
+  AttendanceApiRecord,
+  AttendanceAuthMethod,
+  AttendanceDetails,
+  AttendanceRecord,
+  AttendanceTodayLog,
+  AttendanceVerification,
+  LiveAttendanceEntry,
+} from "@/types/attendance";
 
 const KNOWN_ISOLATION: IsolationMode[] = ["shared", "dedicated", "shared-cluster", "dedicated-db", "dedicated-cluster"];
 const KNOWN_STATUS: Status[] = ["active", "inactive", "suspended"];
@@ -1072,5 +1081,194 @@ export function deviceToListItem(device: Device, locationLabel?: string): Device
     lastSync: device.lastSeen,
     pendingQueue: 0,
     status,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Attendance — /attendance, /attendance/check-in, /attendance/check-out.      */
+/* Backend rows are camelCase-mapped here; UI adapters below project an      */
+/* AttendanceApiRecord (plus optional employee enrichment) onto the existing  */
+/* attendance table/panel shapes.                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Backend attendance row → AttendanceApiRecord. */
+export function apiAttendanceToRecord(raw: unknown): AttendanceApiRecord {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const emp =
+    r.employee && typeof r.employee === "object" ? (r.employee as Record<string, unknown>) : null;
+  const str = (v: unknown, d = ""): string => (typeof v === "string" && v ? v : d);
+  const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const nullableStr = (v: unknown): string | null =>
+    typeof v === "string" && v ? v : null;
+  return {
+    id: str(r.public_id) || String(numericId(r.id) ?? ""),
+    numericId: numericId(r.id),
+    tenantId: numericId(r.tenant_id),
+    employeeId: numericId(r.employee_id),
+    employeePublicId: str(r.employee_public_id) || str(emp?.public_id),
+    employeeName: str(r.employee_name) || str(emp?.name) || undefined,
+    department: str(r.department) || str(emp?.department) || undefined,
+    location: str(r.location) || undefined,
+    attendanceDate: str(r.attendance_date),
+    checkInAt: nullableStr(r.check_in_at),
+    checkOutAt: nullableStr(r.check_out_at),
+    checkInSource: nullableStr(r.check_in_source),
+    checkOutSource: nullableStr(r.check_out_source),
+    devicePublicId: nullableStr(r.device_public_id),
+    status: str(r.status, "present"),
+    lateMinutes: num(r.late_minutes),
+    earlyDepartureMinutes: num(r.early_departure_minutes),
+    workedMinutes: num(r.worked_minutes),
+    remarks: nullableStr(r.remarks),
+    recordVersion: num(r.record_version, 1),
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function fmtDateOnly(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : d.toISOString().slice(0, 10);
+}
+
+function fmtTimeOnly(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtDateTime(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-US");
+}
+
+function fmtDuration(minutes: number): string {
+  if (!minutes || minutes <= 0) return "—";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+function methodFromSource(source: string | null): AttendanceAuthMethod {
+  const s = (source ?? "").toLowerCase();
+  if (s.includes("face")) return "face";
+  if (s.includes("rfid")) return "rfid";
+  if (s.includes("finger")) return "fingerprint";
+  if (s.includes("gps")) return "gps";
+  return "none";
+}
+
+function verificationFromRecord(r: AttendanceApiRecord): AttendanceVerification {
+  if (r.status === "absent") return "absent";
+  if (!r.checkInAt) return "absent";
+  return r.lateMinutes > 0 ? "late-entry" : "on-time";
+}
+
+export interface AttendanceEmployeeHint {
+  employeeName?: string;
+  department?: string;
+  location?: string;
+}
+
+/** API record → records-table row (AttendanceRecord). */
+export function apiAttendanceToListRecord(
+  r: AttendanceApiRecord,
+  hint?: AttendanceEmployeeHint
+): AttendanceRecord {
+  return {
+    id: r.id,
+    employeeId: r.employeePublicId || (r.employeeId !== null ? String(r.employeeId) : ""),
+    employeeName: hint?.employeeName || r.employeeName || `Employee ${r.employeeId ?? ""}`.trim(),
+    department: hint?.department || r.department || "—",
+    date: fmtDateOnly(r.attendanceDate),
+    checkIn: fmtTimeOnly(r.checkInAt),
+    checkOut: fmtTimeOnly(r.checkOutAt),
+    duration: fmtDuration(r.workedMinutes),
+    location: hint?.location || r.location || r.devicePublicId || "—",
+    method: methodFromSource(r.checkInSource),
+    verification: verificationFromRecord(r),
+    sync: "synced",
+  };
+}
+
+/** API record → live-feed entry. */
+export function apiAttendanceToLiveEntry(
+  r: AttendanceApiRecord,
+  hint?: AttendanceEmployeeHint
+): LiveAttendanceEntry {
+  const verification = verificationFromRecord(r);
+  return {
+    id: r.id,
+    employeeId: r.employeePublicId || (r.employeeId !== null ? String(r.employeeId) : ""),
+    employeeName: hint?.employeeName || r.employeeName || `Employee ${r.employeeId ?? ""}`.trim(),
+    department: hint?.department || r.department || "—",
+    location: hint?.location || r.location || r.devicePublicId || "—",
+    method: methodFromSource(r.checkInSource),
+    timestamp: fmtDateTime(r.checkInAt),
+    verification: verification === "late-entry" ? "late-entry" : "on-time",
+    sync: "synced",
+  };
+}
+
+/** API record → overview "Today's Attendance Log" row. */
+export function apiAttendanceToTodayLog(
+  r: AttendanceApiRecord,
+  hint?: AttendanceEmployeeHint
+): AttendanceTodayLog {
+  return {
+    time: fmtTimeOnly(r.checkInAt),
+    employeeName: hint?.employeeName || r.employeeName || `Employee ${r.employeeId ?? ""}`.trim(),
+    department: hint?.department || r.department || "—",
+    method: methodFromSource(r.checkInSource),
+    status: r.checkInAt ? "success" : "failed",
+  };
+}
+
+/** API record → detail panel shape (+ lifecycle from check-in/out events). */
+export function apiAttendanceToDetails(
+  r: AttendanceApiRecord,
+  hint?: AttendanceEmployeeHint & { employmentType?: string; supervisor?: string; lineSegment?: string }
+): AttendanceDetails {
+  const record = apiAttendanceToListRecord(r, hint);
+  const verification = verificationFromRecord(r);
+  const lifecycle: AttendanceDetails["lifecycle"] = [];
+  if (r.checkInAt) {
+    lifecycle.push({
+      title: "Checked In",
+      timestamp: fmtDateTime(r.checkInAt),
+      device: r.devicePublicId || r.checkInSource || "Manual",
+      description: `Check-in recorded via ${r.checkInSource ?? "manual entry"}.`,
+      tone: "success",
+    });
+  }
+  if (r.checkOutAt) {
+    lifecycle.push({
+      title: "Checked Out",
+      timestamp: fmtDateTime(r.checkOutAt),
+      device: r.devicePublicId || r.checkOutSource || "Manual",
+      description: `Check-out recorded via ${r.checkOutSource ?? "manual entry"} · worked ${fmtDuration(r.workedMinutes)}.`,
+      tone: "info",
+    });
+  }
+  return {
+    record,
+    profile: {
+      employmentType: hint?.employmentType ?? "",
+      supervisor: hint?.supervisor ?? "",
+      lineSegment: hint?.lineSegment ?? hint?.location ?? r.location ?? "",
+    },
+    punch: {
+      date: fmtDateOnly(r.attendanceDate),
+      checkIn: fmtTimeOnly(r.checkInAt),
+      checkOut: fmtTimeOnly(r.checkOutAt),
+      totalDuration: fmtDuration(r.workedMinutes),
+      method: r.checkInSource ?? "—",
+      verification: verification === "late-entry" ? "Late Entry" : verification === "absent" ? "Absent" : "Verified",
+      sync: "Cloud Synced",
+    },
+    lifecycle,
   };
 }

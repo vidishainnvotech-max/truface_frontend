@@ -21,18 +21,80 @@ import {
   dateRangeOptions,
   hubOptions,
 } from "@/config/attendance-options";
-import {
-  mockAuthMethodShare,
-  mockTodayAttendanceLog,
-  mockWeeklyAttendanceRate,
-} from "@/lib/mock-attendance";
+import { mockAuthMethodShare, mockWeeklyAttendanceRate } from "@/lib/mock-attendance";
+import { listAttendance } from "@/lib/api/attendance";
+import { listEmployees } from "@/lib/api/employees";
+import { apiAttendanceToTodayLog } from "@/lib/api/mappers";
+import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/components/ui/Toast";
+import type { AttendanceApiRecord, AttendanceTodayLog } from "@/types/attendance";
 import { cn } from "@/lib/utils";
 
 export default function AttendanceDashboardPage() {
+  const toast = useToast();
+  const { user } = useAuth();
+  const envTenant = Number(process.env.NEXT_PUBLIC_TENANT_ID);
+  const tenantNumericId =
+    user?.tenant_id ?? user?.tenantId ?? (Number.isFinite(envTenant) && envTenant > 0 ? envTenant : null);
+
   const [dateRange, setDateRange] = React.useState("7d");
   const [hub, setHub] = React.useState("all");
   const [department, setDepartment] = React.useState("all");
   const [segment, setSegment] = React.useState("factory");
+
+  const [todayLog, setTodayLog] = React.useState<AttendanceTodayLog[]>([]);
+  const [stats, setStats] = React.useState({ present: 0, absent: 0, late: 0, early: 0, totalEmployees: 0 });
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [tick, setTick] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let byId = new Map<string, { fullName: string; department: string }>();
+      let totalEmployees: number | null = null;
+      try {
+        const { employees, total } = await listEmployees();
+        byId = new Map(employees.map((e) => [e.id, { fullName: e.fullName, department: e.department }]));
+        totalEmployees = total;
+      } catch {
+        // absent count falls back to 0 below
+      }
+      try {
+        const { records } = await listAttendance(tenantNumericId);
+        if (cancelled) return;
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const todays = records.filter((r: AttendanceApiRecord) => r.attendanceDate.slice(0, 10) === todayKey);
+        const presentIds = new Set(todays.filter((r) => r.checkInAt).map((r) => r.employeePublicId));
+        setTodayLog(
+          todays
+            .filter((r) => r.checkInAt)
+            .sort((a, b) => String(b.checkInAt).localeCompare(String(a.checkInAt)))
+            .map((r) => {
+              const emp = byId.get(r.employeePublicId);
+              return apiAttendanceToTodayLog(
+                r,
+                emp ? { employeeName: emp.fullName, department: emp.department } : undefined
+              );
+            })
+        );
+        setStats({
+          present: presentIds.size,
+          absent: totalEmployees !== null ? Math.max(0, totalEmployees - presentIds.size) : 0,
+          late: todays.filter((r) => r.lateMinutes > 0).length,
+          early: todays.filter((r) => r.earlyDepartureMinutes > 0).length,
+          totalEmployees: totalEmployees ?? presentIds.size,
+        });
+        setLoadError(null);
+      } catch (err) {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Failed to load attendance.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tick, tenantNumericId]);
+
+  const pct = (n: number) => (stats.totalEmployees > 0 ? `${((n / stats.totalEmployees) * 100).toFixed(1)}%` : "—");
 
   return (
     <DashboardLayout
@@ -48,6 +110,23 @@ export default function AttendanceDashboardPage() {
       className="space-y-5 pb-4"
     >
       <AttendanceGlobalSearch />
+
+      {loadError && (
+        <div className="flex items-center justify-between rounded-lg border border-danger/30 bg-danger-bg px-4 py-3 text-sm text-danger">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(null);
+              setTick((t) => t + 1);
+              toast.info("Retrying…");
+            }}
+            className="font-semibold underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Filter row */}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -82,31 +161,31 @@ export default function AttendanceDashboardPage() {
       <StatGrid cols={4}>
         <StatCard
           label="Total Present"
-          value={2412}
+          value={stats.present}
           tone="success"
           icon={<UserCheck />}
-          footer={<span className="font-semibold text-success">84.7% Active</span>}
+          footer={<span className="font-semibold text-success">{pct(stats.present)} Active</span>}
         />
         <StatCard
           label="Total Absent"
-          value={298}
+          value={stats.absent}
           tone="danger"
           icon={<UserX />}
-          footer={<span className="font-semibold text-danger">10.4% Off</span>}
+          footer={<span className="font-semibold text-danger">{pct(stats.absent)} Off</span>}
         />
         <StatCard
           label="Late Arrivals"
-          value={137}
+          value={stats.late}
           tone="warning"
           icon={<Clock />}
-          footer={<span className="font-semibold text-warning">4.8% Delay</span>}
+          footer={<span className="font-semibold text-warning">{pct(stats.late)} Delay</span>}
         />
         <StatCard
           label="Early Departures"
-          value={45}
+          value={stats.early}
           tone="info"
           icon={<LogOut />}
-          footer={<span className="font-semibold text-secondary">1.5% Early</span>}
+          footer={<span className="font-semibold text-secondary">{pct(stats.early)} Early</span>}
         />
       </StatGrid>
 
@@ -206,10 +285,10 @@ export default function AttendanceDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {mockTodayAttendanceLog.map((row) => {
+              {todayLog.map((row, i) => {
                 const method = methodMeta[row.method];
                 return (
-                  <tr key={row.time} className="transition-colors hover:bg-surface-muted">
+                  <tr key={`${row.time}-${row.employeeName}-${i}`} className="transition-colors hover:bg-surface-muted">
                     <td className="px-5 py-3 text-[13px] font-medium tabular-nums text-foreground">{row.time}</td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
@@ -239,7 +318,7 @@ export default function AttendanceDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-foreground-muted">
-          <span>Showing {mockTodayAttendanceLog.length} of 2,412 check-ins today</span>
+          <span>Showing {todayLog.length} check-ins today</span>
           <div className="flex items-center gap-4">
             <Link href="/attendance/live" className="inline-flex items-center gap-1 font-semibold text-cta hover:underline">
               Live Terminal
