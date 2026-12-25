@@ -70,13 +70,8 @@ export default function DevicesPage() {
   };
 
   const handleDelete = async (device: DeviceListItem) => {
-    try {
-      await deleteDevice(device.id);
-      setDevices((prev) => prev.filter((d) => d.id !== device.id));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete device.");
-      throw err;
-    }
+    await deleteDevice(device.id);
+    setDevices((prev) => prev.filter((d) => d.id !== device.id));
   };
 
   return (

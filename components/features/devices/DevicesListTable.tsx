@@ -208,6 +208,8 @@ export function DevicesListTable({ devices, loading, pageSize = 8, onDelete }: D
       await onDelete(target);
       toast.success(`Device "${target.name}" deleted`);
       setPendingDelete(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete device.");
     } finally {
       setDeleting(false);
     }

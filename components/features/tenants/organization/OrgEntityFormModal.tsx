@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, fieldBase, fieldSizes } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { FormField, FormActions } from "@/components/common/Form";
+import { useToast } from "@/components/ui/Toast";
 import { generatePublicId, nextOrgId } from "@/lib/mock-org-data";
 import { API_BACKED_ENTITIES, findOrgRow, orgRowKeys } from "@/lib/org-store";
 import { ApiError } from "@/lib/api/errors";
@@ -81,6 +82,7 @@ export function OrgEntityFormModal({ open, ...rest }: OrgEntityFormModalProps) {
 }
 
 function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onSave, onClose }: Omit<OrgEntityFormModalProps, "open">) {
+  const toast = useToast();
   const editing = Boolean(initial);
   const [values, setValues] = React.useState<OrgFormValues>(() => {
     let seeded: OrgFormValues;
@@ -196,7 +198,9 @@ function OrgEntityFormInner({ config, allRows, initial, defaults, tenantKey, onS
         }
         setErrors(fieldErrors);
       }
-      setFormError(err instanceof Error ? err.message : "Failed to save. Please try again.");
+      const message = err instanceof Error ? err.message : "Failed to save. Please try again.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
