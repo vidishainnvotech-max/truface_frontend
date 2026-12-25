@@ -395,22 +395,26 @@ export function OrgStructureTree({ tenantKey, rows, ctx, loading }: OrgStructure
 
   const handleSave = async (saved: OrgRow) => {
     const { config, initial, revealKeys } = modal as ModalState;
-    const persisted = await saveOrgRow(config.key, saved, tenantKey);
-    const label = String(persisted.code ?? persisted.name ?? persisted.legal_name ?? "");
-    setModal(null);
-    // Reveal the new record: expand every ancestor on the path it was added from.
-    if (!initial && revealKeys.length > 0) {
-      setExpanded((prev) => {
-        const next = new Set(prev);
-        for (const key of revealKeys) next.add(key);
-        return next;
-      });
+    try {
+      const persisted = await saveOrgRow(config.key, saved, tenantKey);
+      const label = String(persisted.code ?? persisted.name ?? persisted.legal_name ?? "");
+      setModal(null);
+      // Reveal the new record: expand every ancestor on the path it was added from.
+      if (!initial && revealKeys.length > 0) {
+        setExpanded((prev) => {
+          const next = new Set(prev);
+          for (const key of revealKeys) next.add(key);
+          return next;
+        });
+      }
+      toast.success(
+        initial
+          ? `${config.singular} "${label}" updated successfully`
+          : `${config.singular} "${label}" added to the structure`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Failed to save ${config.singular.toLowerCase()}.`);
     }
-    toast.success(
-      initial
-        ? `${config.singular} "${label}" updated successfully`
-        : `${config.singular} "${label}" added to the structure`
-    );
   };
 
   const companies = rows.companies;

@@ -10,6 +10,7 @@ import { Input, fieldBase } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField, FormActions } from "@/components/common/Form";
+import { useToast } from "@/components/ui/Toast";
 import type { SecuritySettingsValues } from "@/types/settings";
 
 export interface SecuritySettingsFormProps {
@@ -37,6 +38,7 @@ function PolicyHeading({ children }: { children: React.ReactNode }) {
 }
 
 export function SecuritySettingsForm({ initialValues, onSubmit }: SecuritySettingsFormProps) {
+  const toast = useToast();
   const [values, setValues] = React.useState<SecuritySettingsValues>({
     ...defaultSecuritySettings,
     ...initialValues,
@@ -74,6 +76,7 @@ export function SecuritySettingsForm({ initialValues, onSubmit }: SecuritySettin
     setValues(defaultSecuritySettings);
     setErrors({});
     setSaved(false);
+    toast.info("Security settings reset to defaults");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -94,6 +97,9 @@ export function SecuritySettingsForm({ initialValues, onSubmit }: SecuritySettin
         corsAllowedOrigins: values.corsAllowedOrigins.trim(),
       });
       setSaved(true);
+      toast.success("Security settings saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save security settings.");
     } finally {
       setSubmitting(false);
     }

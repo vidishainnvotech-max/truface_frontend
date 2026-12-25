@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { ChartCard, DonutChart, LineChart } from "@/components/charts";
 import { ReportFilterField, ReportsGlobalSearch } from "./reports-page-chrome";
 import { ReportStatGrid } from "./ReportStatCard";
+import { useToast } from "@/components/ui/Toast";
 import { locationHubOptions, reportTimeframeOptions } from "@/config/reports-options";
 import {
   mockDeploymentSegments,
@@ -26,6 +27,7 @@ const STATS: ReportStat[] = [
 ];
 
 export function LocationReportTab() {
+  const toast = useToast();
   const [hub, setHub] = React.useState<LocationHubFilter>("pune");
   const [timeframe, setTimeframe] = React.useState<ReportTimeframeFilter>("30d");
 
@@ -46,7 +48,12 @@ export function LocationReportTab() {
             onChange={setTimeframe}
           />
         </ReportFilterField>
-        <Button variant="outline" className="mb-0.5" leftIcon={<Activity className="h-4 w-4" />}>
+        <Button
+          variant="outline"
+          className="mb-0.5"
+          leftIcon={<Activity className="h-4 w-4" />}
+          onClick={() => toast.success("Location performance metrics generated successfully")}
+        >
           Generate Performance Metrics
         </Button>
       </div>

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField, FormActions } from "@/components/common/Form";
+import { useToast } from "@/components/ui/Toast";
 import type { EmailNotificationId, NotificationSettingsValues } from "@/types/settings";
 
 export interface NotificationSettingsFormProps {
@@ -61,6 +62,7 @@ function InAppRow({
 }
 
 export function NotificationSettingsForm({ initialValues, onSubmit }: NotificationSettingsFormProps) {
+  const toast = useToast();
   const [values, setValues] = React.useState<NotificationSettingsValues>({
     ...defaultNotificationSettings,
     ...initialValues,
@@ -108,6 +110,7 @@ export function NotificationSettingsForm({ initialValues, onSubmit }: Notificati
     setErrors({});
     setSaved(false);
     setTestResult(null);
+    toast.info("Notification preferences reset to defaults");
   };
 
   const handleTestWebhook = async () => {
@@ -119,10 +122,12 @@ export function NotificationSettingsForm({ initialValues, onSubmit }: Notificati
       if (errs.webhookUrl || errs.webhookSecret) {
         setErrors((prev) => ({ ...prev, webhookUrl: errs.webhookUrl, webhookSecret: errs.webhookSecret }));
         setTestResult("fail");
+        toast.error("Fix webhook fields, then test again");
         return;
       }
       console.info("test webhook", { url: values.webhookUrl, events: values.webhookEvents });
       setTestResult("ok");
+      toast.success("Webhook responded 200 OK");
     } finally {
       setTesting(false);
     }
@@ -141,6 +146,9 @@ export function NotificationSettingsForm({ initialValues, onSubmit }: Notificati
         webhookSecret: values.webhookSecret.trim(),
       });
       setSaved(true);
+      toast.success("Notification preferences saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save notification preferences.");
     } finally {
       setSubmitting(false);
     }

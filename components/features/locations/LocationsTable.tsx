@@ -169,6 +169,8 @@ export function LocationsTable({ locations, loading, pageSize = 8, onDelete }: L
       await onDelete(target);
       toast.success(`Location "${target.name}" deleted`);
       setPendingDelete(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete location.");
     } finally {
       setDeleting(false);
     }

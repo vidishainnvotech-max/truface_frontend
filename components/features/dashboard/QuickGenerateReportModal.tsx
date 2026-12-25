@@ -6,6 +6,7 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Switch } from "@/components/ui/Switch";
+import { useToast } from "@/components/ui/Toast";
 import {
   ModalFieldLabel,
   ModalSectionLabel,
@@ -64,6 +65,7 @@ export interface QuickGenerateReportModalProps {
 }
 
 export function QuickGenerateReportModal({ open, onClose }: QuickGenerateReportModalProps) {
+  const toast = useToast();
   const [reportType, setReportType] = React.useState("daily");
   const [fromDate, setFromDate] = React.useState("2024-10-01");
   const [toDate, setToDate] = React.useState("2024-10-24");
@@ -84,6 +86,7 @@ export function QuickGenerateReportModal({ open, onClose }: QuickGenerateReportM
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    toast.success(`${reportTypeOptions.find((o) => o.value === reportType)?.label ?? "Report"} generated successfully`);
     onClose();
   }
 

@@ -13,11 +13,13 @@ import { listAttendance } from "@/lib/api/attendance";
 import { listEmployees } from "@/lib/api/employees";
 import { apiAttendanceToLiveEntry } from "@/lib/api/mappers";
 import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/components/ui/Toast";
 import type { LiveAttendanceEntry } from "@/types/attendance";
 import type { Employee } from "@/types/employees";
 
 export default function LiveAttendancePage() {
   const { user } = useAuth();
+  const toast = useToast();
   const envTenant = Number(process.env.NEXT_PUBLIC_TENANT_ID);
   const tenantNumericId =
     user?.tenant_id ?? user?.tenantId ?? (Number.isFinite(envTenant) && envTenant > 0 ? envTenant : null);
@@ -115,6 +117,7 @@ export default function LiveAttendancePage() {
           <button
             type="button"
             onClick={() => {
+              toast.info("Retrying…");
               setLoading(true);
               setTick((t) => t + 1);
             }}

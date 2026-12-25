@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { useToast } from "@/components/ui/Toast";
 import { methodMeta, syncMeta, verificationMeta } from "./attendance-meta";
 import { hubOptions, verificationOptions } from "@/config/attendance-options";
 import type { LiveAttendanceEntry } from "@/types/attendance";
@@ -19,6 +20,7 @@ export interface LiveAttendanceTableProps {
 }
 
 export function LiveAttendanceTable({ entries }: LiveAttendanceTableProps) {
+  const toast = useToast();
   const [query, setQuery] = React.useState("");
   const [hub, setHub] = React.useState("all-nodes");
   const [status, setStatus] = React.useState("all");
@@ -40,7 +42,10 @@ export function LiveAttendanceTable({ entries }: LiveAttendanceTableProps) {
 
   const handleForceSync = () => {
     setSyncing(true);
-    setTimeout(() => setSyncing(false), 1200);
+    setTimeout(() => {
+      setSyncing(false);
+      toast.success("Cloud sync completed successfully");
+    }, 1200);
   };
 
   return (

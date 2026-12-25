@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
 import { ChartCard, LineChart } from "@/components/charts";
 import { ReportStatGrid } from "./ReportStatCard";
+import { useToast } from "@/components/ui/Toast";
 import { ReportsGlobalSearch } from "./reports-page-chrome";
 import { lineStatusMeta, reportMethodMeta } from "@/config/reports-options";
 import {
@@ -24,6 +25,7 @@ const STATS: ReportStat[] = [
 ];
 
 export function DailyReportTab() {
+  const toast = useToast();
   return (
     <div className="space-y-5">
       <ReportsGlobalSearch />
@@ -31,7 +33,7 @@ export function DailyReportTab() {
       {/* Section header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-foreground">Line Records for Oct 24, 2024</h2>
-        <Button size="sm" leftIcon={<Download className="h-4 w-4" />}>
+        <Button size="sm" leftIcon={<Download className="h-4 w-4" />} onClick={() => toast.success("Daily report exported successfully")}>
           Export Daily Data
         </Button>
       </div>

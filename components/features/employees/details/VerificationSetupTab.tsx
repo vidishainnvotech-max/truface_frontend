@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { Avatar } from "@/components/ui/Avatar";
+import { useToast } from "@/components/ui/Toast";
 import type { Employee, EmployeeDetails } from "@/types/employees";
 
 export interface VerificationSetupTabProps {
@@ -16,6 +17,7 @@ export interface VerificationSetupTabProps {
 }
 
 export function VerificationSetupTab({ employee, details }: VerificationSetupTabProps) {
+  const toast = useToast();
   const { biometrics } = details;
   const [secondaryMethod, setSecondaryMethod] = React.useState("rfid-fingerprint");
   const [twoFactor, setTwoFactor] = React.useState(true);
@@ -50,8 +52,10 @@ export function VerificationSetupTab({ employee, details }: VerificationSetupTab
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm">Enroll Fingerprint</Button>
-            <Button variant="secondary" size="sm">
+            <Button size="sm" onClick={() => toast.success("Fingerprint enrollment started")}>
+              Enroll Fingerprint
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => toast.info("Opening face vector logs")}>
               View Face Vector Logs
             </Button>
           </div>
@@ -84,7 +88,13 @@ export function VerificationSetupTab({ employee, details }: VerificationSetupTab
             </div>
           </div>
           <div className="mt-4">
-            <Button variant="outline" size="sm" leftIcon={<Trash2 className="h-4 w-4" />} className="border-danger text-danger hover:border-danger hover:bg-danger-bg active:border-danger active:bg-danger-bg active:text-danger">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Trash2 className="h-4 w-4" />}
+              className="border-danger text-danger hover:border-danger hover:bg-danger-bg active:border-danger active:bg-danger-bg active:text-danger"
+              onClick={() => toast.success("RFID smartcard revoked")}
+            >
               Revoke Smartcard
             </Button>
           </div>
@@ -128,7 +138,12 @@ export function VerificationSetupTab({ employee, details }: VerificationSetupTab
             )}
           </ul>
           <div className="mt-4">
-            <Button variant="secondary" size="sm" leftIcon={<Fingerprint className="h-4 w-4" />}>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Fingerprint className="h-4 w-4" />}
+              onClick={() => toast.success("Fingerprint enrollment started")}
+            >
               Enroll New Finger
             </Button>
           </div>

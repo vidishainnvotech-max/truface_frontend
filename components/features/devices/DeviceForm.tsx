@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { FormField } from "@/components/common/Form";
 import { SettingRow } from "@/components/common/SettingRow";
+import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/errors";
 import { listTenants } from "@/lib/api/tenants";
 import { listCompanies } from "@/lib/api/companies";
@@ -95,6 +96,7 @@ const API_ERROR_ALIASES: Record<string, keyof DeviceFormValues> = {
 
 export function DeviceForm({ mode, initialValues, onSubmit, onCancel, submitLabel }: DeviceFormProps) {
   const router = useRouter();
+  const toast = useToast();
   const [values, setValues] = React.useState<DeviceFormValues>({ ...emptyValues, ...initialValues });
   const [errors, setErrors] = React.useState<Errors>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -197,7 +199,9 @@ export function DeviceForm({ mode, initialValues, onSubmit, onCancel, submitLabe
         }
         if (Object.keys(mapped).length) setErrors((prev) => ({ ...prev, ...mapped }));
       }
-      setFormError(err instanceof Error ? err.message : "Failed to save device. Please try again.");
+      const message = err instanceof Error ? err.message : "Failed to save device. Please try again.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }

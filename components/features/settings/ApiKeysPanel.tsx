@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TruncateText } from "@/components/common/TruncateText";
 import { FormField } from "@/components/common/Form";
+import { useToast } from "@/components/ui/Toast";
 import {
   Table,
   TableBody,
@@ -70,6 +71,7 @@ function validate(v: GenerateApiKeyFormValues): Errors {
 }
 
 export function ApiKeysPanel() {
+  const toast = useToast();
   const [keys, setKeys] = React.useState<ApiKey[]>(mockApiKeys);
   const [values, setValues] = React.useState<GenerateApiKeyFormValues>({
     keyName: "",
@@ -112,6 +114,7 @@ export function ApiKeysPanel() {
       setKeys((prev) => [newKey, ...prev]);
       setValues((prev) => ({ ...prev, keyName: "" }));
       setGenerated(true);
+      toast.success(`API key "${newKey.name}" generated`);
     } finally {
       setSubmitting(false);
     }

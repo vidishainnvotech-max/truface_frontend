@@ -114,6 +114,8 @@ export function TenantsTable({ tenants, total, loading, pageSize = 8, onDelete }
       await onDelete(target);
       toast.success(`Tenant "${target.code}" deleted`);
       setPendingDelete(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete tenant.");
     } finally {
       setDeleting(false);
     }

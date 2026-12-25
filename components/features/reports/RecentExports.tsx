@@ -4,6 +4,7 @@ import * as React from "react";
 import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { SectionHeader } from "@/components/common/PageHeader";
+import { useToast } from "@/components/ui/Toast";
 import type { ExportRecord } from "@/types/reports";
 
 const statusConfig: Record<ExportRecord["status"], { label: string; tone: "success" | "warning" | "danger" }> = {
@@ -18,6 +19,7 @@ export interface RecentExportsProps {
 }
 
 export function RecentExports({ exports, className }: RecentExportsProps) {
+  const toast = useToast();
   return (
     <div className={className}>
       <SectionHeader title="Recent Generated Exports" />
@@ -52,6 +54,11 @@ export function RecentExports({ exports, className }: RecentExportsProps) {
                     <button
                       type="button"
                       aria-label={`Download ${ex.filename}`}
+                      onClick={() =>
+                        ex.status === "ready"
+                          ? toast.success(`Downloading ${ex.filename}`)
+                          : toast.warning(`${ex.filename} is not ready to download yet`)
+                      }
                       className="inline-flex items-center gap-1 text-secondary hover:underline text-xs font-medium"
                     >
                       <Download className="h-3.5 w-3.5" />

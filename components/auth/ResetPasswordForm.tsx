@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff, XCircle } from "lucide-re
 import { Button } from "@/components/ui/Button";
 import { Input, type InputProps } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toast";
 import { authButtonClass, authFieldClass } from "./AuthSplitLayout";
 
 function PasswordInput(props: InputProps) {
@@ -38,6 +39,7 @@ const rules: Array<{ label: string; test: (v: string) => boolean }> = [
 
 export function ResetPasswordForm() {
   const router = useRouter();
+  const toast = useToast();
   const [password, setPassword] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -49,15 +51,19 @@ export function ResetPasswordForm() {
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!allValid) {
-      setError("Your password does not meet all the requirements below.");
+      const message = "Your password does not meet all the requirements below.";
+      setError(message);
+      toast.error(message);
       return;
     }
     if (!matches) {
       setError("Passwords do not match.");
+      toast.error("Passwords do not match.");
       return;
     }
     setError(null);
     setSubmitting(true);
+    toast.success("Password reset successfully");
     router.push("/admin-login");
   }
 

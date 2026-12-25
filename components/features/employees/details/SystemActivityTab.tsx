@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { StatCard, StatGrid } from "@/components/common/StatCard";
+import { useToast } from "@/components/ui/Toast";
 import type { EmployeeDetails } from "@/types/employees";
 
 export interface SystemActivityTabProps {
@@ -21,6 +22,7 @@ const eventTypeOptions = [
 ];
 
 export function SystemActivityTab({ details }: SystemActivityTabProps) {
+  const toast = useToast();
   const { system, events } = details;
   const [eventType, setEventType] = React.useState("all");
 
@@ -71,7 +73,12 @@ export function SystemActivityTab({ details }: SystemActivityTabProps) {
             />
           </div>
           <div className="ml-auto">
-            <Button variant="secondary" size="sm" leftIcon={<Download className="h-4 w-4" />}>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={() => toast.success("Audit log downloaded successfully")}
+            >
               Download Audit Log
             </Button>
           </div>

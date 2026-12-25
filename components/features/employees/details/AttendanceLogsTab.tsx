@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatCard, StatGrid } from "@/components/common/StatCard";
+import { useToast } from "@/components/ui/Toast";
 import { methodMeta } from "./tab-utils";
 import type { EmployeeDetails } from "@/types/employees";
 
@@ -22,6 +23,7 @@ const statusOptions = [
 ];
 
 export function AttendanceLogsTab({ details }: AttendanceLogsTabProps) {
+  const toast = useToast();
   const { monthSummary, monthLogs } = details;
   const [status, setStatus] = React.useState("all");
   const [page, setPage] = React.useState(1);
@@ -91,7 +93,12 @@ export function AttendanceLogsTab({ details }: AttendanceLogsTabProps) {
             />
           </div>
           <div className="ml-auto">
-            <Button variant="secondary" size="sm" leftIcon={<Download className="h-4 w-4" />}>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={() => toast.success("Attendance logs exported successfully")}
+            >
               Export
             </Button>
           </div>

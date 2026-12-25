@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ChartCard, LineChart } from "@/components/charts";
 import { ReportStatGrid } from "./ReportStatCard";
+import { useToast } from "@/components/ui/Toast";
 import { ReportsGlobalSearch } from "./reports-page-chrome";
 import {
   mockDepartmentComparison,
@@ -52,6 +53,7 @@ function ShareBars({
 }
 
 export function MonthlyReportTab() {
+  const toast = useToast();
   return (
     <div className="space-y-5">
       <ReportsGlobalSearch />
@@ -59,7 +61,7 @@ export function MonthlyReportTab() {
       {/* Section header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-foreground">Historical Performance: October 2024</h2>
-        <Button size="sm" leftIcon={<Download className="h-4 w-4" />}>
+        <Button size="sm" leftIcon={<Download className="h-4 w-4" />} onClick={() => toast.success("Monthly summary exported successfully")}>
           Export Monthly Summary
         </Button>
       </div>

@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, type InputProps } from "@/components/ui/Input";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { useToast } from "@/components/ui/Toast";
 import { authButtonClass, authFieldClass } from "./AuthSplitLayout";
 
 function PasswordInput(props: InputProps) {
@@ -39,11 +40,13 @@ function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.Re
 
 export function SignUpForm() {
   const router = useRouter();
+  const toast = useToast();
   const [submitting, setSubmitting] = React.useState(false);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    toast.success("Administrator account created successfully");
     router.push("/admin-dashboard");
   }
 

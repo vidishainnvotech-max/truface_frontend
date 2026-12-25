@@ -6,15 +6,18 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useToast } from "@/components/ui/Toast";
 import { authButtonClass, authFieldClass } from "./AuthSplitLayout";
 
 export function ForgotPasswordForm() {
   const router = useRouter();
+  const toast = useToast();
   const [submitting, setSubmitting] = React.useState(false);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    toast.success("Reset code sent to your registered email");
     router.push("/otp-verification");
   }
 

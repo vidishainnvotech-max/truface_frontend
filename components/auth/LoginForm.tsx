@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, type InputProps } from "@/components/ui/Input";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/components/ui/Toast";
 import { authButtonClass, authFieldClass } from "./AuthSplitLayout";
 
 function PasswordInput(props: InputProps) {
@@ -33,6 +34,7 @@ function PasswordInput(props: InputProps) {
 export function LoginForm() {
   const router = useRouter();
   const { login } = useAuth();
+  const toast = useToast();
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -47,9 +49,12 @@ export function LoginForm() {
     setError(null);
     try {
       await login(identifier, password);
+      toast.success("Signed in successfully");
       router.push("/admin-dashboard");
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Invalid email or password");
+      const message = err instanceof Error && err.message ? err.message : "Invalid email or password";
+      setError(message);
+      toast.error(message);
       setSubmitting(false);
     }
   }

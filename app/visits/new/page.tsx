@@ -162,7 +162,9 @@ export default function NewVisitPage() {
         }
         if (Object.keys(mapped).length) setErrors((prev) => ({ ...prev, ...mapped }));
       }
-      setFormError(err instanceof Error ? err.message : "Failed to create visit. Please try again.");
+      const message = err instanceof Error ? err.message : "Failed to create visit. Please try again.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }

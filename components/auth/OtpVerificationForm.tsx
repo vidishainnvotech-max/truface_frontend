@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toast";
 import { authButtonClass } from "./AuthSplitLayout";
 
 const OTP_LENGTH = 6;
@@ -19,6 +20,7 @@ function formatTime(total: number) {
 
 export function OtpVerificationForm() {
   const router = useRouter();
+  const toast = useToast();
   const [digits, setDigits] = React.useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [seconds, setSeconds] = React.useState(INITIAL_SECONDS);
   const [submitting, setSubmitting] = React.useState(false);
@@ -65,6 +67,7 @@ export function OtpVerificationForm() {
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    toast.success("Identity verified");
     router.push("/reset-password");
   }
 
@@ -109,7 +112,10 @@ export function OtpVerificationForm() {
           </span>
           <button
             type="button"
-            onClick={() => setSeconds(INITIAL_SECONDS)}
+            onClick={() => {
+              setSeconds(INITIAL_SECONDS);
+              toast.info("A new verification code has been sent");
+            }}
             className="text-[13px] font-semibold text-cta hover:text-cta-hover hover:underline"
           >
             Resend Code

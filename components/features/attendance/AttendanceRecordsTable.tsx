@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { Avatar } from "@/components/ui/Avatar";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
+import { useToast } from "@/components/ui/Toast";
 import { methodMeta, syncMeta, verificationMeta } from "./attendance-meta";
 import {
   dateRangeOptions,
@@ -30,6 +31,7 @@ const PAGE_SIZE = 10;
 
 export function AttendanceRecordsTable({ rows, total }: AttendanceRecordsTableProps) {
   const router = useRouter();
+  const toast = useToast();
   const [query, setQuery] = React.useState("");
   const [dateRange, setDateRange] = React.useState("today");
   const [location, setLocation] = React.useState("all");
@@ -181,7 +183,12 @@ export function AttendanceRecordsTable({ rows, total }: AttendanceRecordsTablePr
               {totalCount.toLocaleString()} entries
             </p>
           </div>
-          <Button variant="secondary" size="sm" leftIcon={<Download className="h-4 w-4" />}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={() => toast.success("Attendance records exported as CSV")}
+          >
             Export CSV
           </Button>
         </div>

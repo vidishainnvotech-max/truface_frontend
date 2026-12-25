@@ -14,6 +14,7 @@ import { TruncateText } from "@/components/common/TruncateText";
 import { FilterSelect } from "@/components/common/FilterSelect";
 import { RowActions, crudActions } from "@/components/common/RowActions";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 import type { Column, SortState } from "@/types/table";
 import type { Device, DeviceType } from "@/types/devices";
 import type { Status } from "@/types/common";
@@ -31,6 +32,7 @@ export interface DevicesTableProps {
 
 export function DevicesTable({ devices, total, loading, pageSize = 8, onDelete }: DevicesTableProps) {
   const router = useRouter();
+  const toast = useToast();
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<StatusFilter>("all");
   const [deviceType, setDeviceType] = React.useState<DeviceTypeFilter>("all");
@@ -115,10 +117,14 @@ export function DevicesTable({ devices, total, loading, pageSize = 8, onDelete }
 
   const confirmDelete = async () => {
     if (!pendingDelete || !onDelete) return;
+    const target = pendingDelete;
     setDeleting(true);
     try {
-      await onDelete(pendingDelete);
+      await onDelete(target);
+      toast.success(`Device "${target.name}" deleted`);
       setPendingDelete(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete device.");
     } finally {
       setDeleting(false);
     }

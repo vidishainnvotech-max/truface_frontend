@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { ChartCard, LineChart } from "@/components/charts";
 import { ReportFilterField, ReportsGlobalSearch } from "./reports-page-chrome";
 import { ReportStatGrid } from "./ReportStatCard";
+import { useToast } from "@/components/ui/Toast";
 import {
   recentLogMethodMeta,
   reportEmployeeOptions,
@@ -42,6 +43,7 @@ function dayClassName(day: number) {
 }
 
 export function EmployeeReportTab() {
+  const toast = useToast();
   const [employee, setEmployee] = React.useState<EmployeeFilter>("rajesh");
   const [timeWindow, setTimeWindow] = React.useState<TimeWindowFilter>("30d");
 
@@ -67,7 +69,12 @@ export function EmployeeReportTab() {
             onChange={setTimeWindow}
           />
         </ReportFilterField>
-        <Button variant="outline" className="mb-0.5" leftIcon={<FileBarChart2 className="h-4 w-4" />}>
+        <Button
+          variant="outline"
+          className="mb-0.5"
+          leftIcon={<FileBarChart2 className="h-4 w-4" />}
+          onClick={() => toast.success("Employee report generated successfully")}
+        >
           Generate Report
         </Button>
       </div>

@@ -232,12 +232,16 @@ export function OrgCompanyWorkspace({ tenant, companyId }: OrgCompanyWorkspacePr
   const handleSave = async (saved: OrgRow) => {
     if (!modal) return;
     const { config, initial } = modal;
-    const persisted = await saveOrgRow(config.key, saved, tenant.id);
-    const label = rowTitle(persisted);
-    setModal(null);
-    toast.success(
-      initial ? `${config.singular} "${label}" updated successfully` : `${config.singular} "${label}" added under this company`
-    );
+    try {
+      const persisted = await saveOrgRow(config.key, saved, tenant.id);
+      const label = rowTitle(persisted);
+      setModal(null);
+      toast.success(
+        initial ? `${config.singular} "${label}" updated successfully` : `${config.singular} "${label}" added under this company`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Failed to save ${config.singular.toLowerCase()}.`);
+    }
   };
 
   const onView = (entity: OrgEntityKey, row: OrgRow) =>

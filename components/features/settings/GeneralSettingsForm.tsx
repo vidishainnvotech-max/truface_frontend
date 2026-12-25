@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { FormField, FormActions } from "@/components/common/Form";
+import { useToast } from "@/components/ui/Toast";
 import type { GeneralSettingsValues } from "@/types/settings";
 
 export interface GeneralSettingsFormProps {
@@ -65,6 +66,7 @@ function ToggleCard({
 }
 
 export function GeneralSettingsForm({ initialValues, onSubmit }: GeneralSettingsFormProps) {
+  const toast = useToast();
   const [values, setValues] = React.useState<GeneralSettingsValues>({
     ...defaultGeneralSettings,
     ...initialValues,
@@ -83,6 +85,7 @@ export function GeneralSettingsForm({ initialValues, onSubmit }: GeneralSettings
     setValues(defaultGeneralSettings);
     setErrors({});
     setSaved(false);
+    toast.info("General settings reset to defaults");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,6 +101,9 @@ export function GeneralSettingsForm({ initialValues, onSubmit }: GeneralSettings
         primaryAlertEmail: values.primaryAlertEmail.trim(),
       });
       setSaved(true);
+      toast.success("General settings saved successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save general settings.");
     } finally {
       setSubmitting(false);
     }

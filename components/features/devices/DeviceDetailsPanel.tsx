@@ -4,6 +4,7 @@ import * as React from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { useToast } from "@/components/ui/Toast";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { DevicesPageTitle, DevicesHeaderActions, DevicesGlobalSearch } from "./devices-page-chrome";
 import { getDeviceDiagnostics } from "@/lib/mock-devices";
@@ -29,18 +30,16 @@ export interface DeviceDetailsPanelProps {
 
 export function DeviceDetailsPanel({ device }: DeviceDetailsPanelProps) {
   const diagnostics = getDeviceDiagnostics(device.id);
+  const toast = useToast();
   const [syncing, setSyncing] = React.useState(false);
-  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
   const runAction = async (label: string) => {
     setSyncing(true);
-    setToastMsg(null);
     try {
       await new Promise((r) => setTimeout(r, 600));
-      setToastMsg(label);
+      toast.success(label);
     } finally {
       setSyncing(false);
-      setTimeout(() => setToastMsg(null), 2500);
     }
   };
 
@@ -165,11 +164,6 @@ export function DeviceDetailsPanel({ device }: DeviceDetailsPanelProps) {
               Edit
             </Button>
           </div>
-          {toastMsg && (
-            <p className="mt-3 rounded-md bg-success-bg px-3 py-2 text-xs font-semibold text-success" role="status">
-              {toastMsg}
-            </p>
-          )}
         </Card>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1">
