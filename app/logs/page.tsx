@@ -1,24 +1,23 @@
 "use client";
 
-import * as React from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { AuditLogTable, LogsHeaderActions, LogsPageTitle } from "@/components/features/logs";
+import { AdminEntityWorkspace } from "@/components/features/admin/AdminEntityWorkspace";
+import { deviceEventsConfig } from "@/config/admin-modules";
 
+/** Logs are device telemetry events (PDF #160–161) — there is no audit-log endpoint in the API. */
 export default function LogsPage() {
   return (
     <DashboardLayout
-      guarded={false}
       header={
-        <LogsPageTitle
-          title="System Activity Logs"
-          subtitle="Audit trail of security interventions and administrator commands"
-        />
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold leading-tight text-foreground">Logs</h1>
+          <p className="truncate text-xs text-foreground-muted">Device events reported by terminals and scanners</p>
+        </div>
       }
-      headerActions={<LogsHeaderActions />}
       width="full"
       className="space-y-5 pb-4"
     >
-      <AuditLogTable />
+      <AdminEntityWorkspace config={deviceEventsConfig} embedded />
     </DashboardLayout>
   );
 }

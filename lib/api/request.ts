@@ -13,8 +13,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (res.status === 401) {
-    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-      window.location.href = "/login";
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/admin-login")) {
+      window.location.href = "/admin-login";
     }
     throw new ApiError("Session expired. Please sign in again.", 401);
   }

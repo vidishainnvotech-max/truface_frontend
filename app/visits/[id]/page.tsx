@@ -83,8 +83,8 @@ export default function VisitDetailPage() {
     accessGroupId: "",
   });
   const [checkOut, setCheckOut] = React.useState<VisitCheckOutFormValues>({
-    checkoutReason: "visit_completed",
-    notes: "",
+    badgeReturned: true,
+    reason: "",
   });
 
   const load = React.useCallback(async () => {
@@ -465,24 +465,20 @@ export default function VisitDetailPage() {
             <Card>
               <h3 className="mb-4 text-base font-semibold text-primary">Check Out Visitor</h3>
               <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-                <FormField label="Checkout Reason" htmlFor="checkout-reason">
-                  <Select
-                    id="checkout-reason"
-                    value={checkOut.checkoutReason}
-                    options={[
-                      { label: "Visit Completed", value: "visit_completed" },
-                      { label: "Left Early", value: "left_early" },
-                      { label: "Cancelled", value: "cancelled" },
-                    ]}
-                    onChange={(v) => setCheckOut((c) => ({ ...c, checkoutReason: v }))}
+                <div className="flex items-end pb-1">
+                  <Switch
+                    checked={checkOut.badgeReturned}
+                    onChange={(v) => setCheckOut((c) => ({ ...c, badgeReturned: v }))}
+                    label="Badge returned"
+                    description="Visitor handed back the temporary badge"
                   />
-                </FormField>
-                <FormField label="Notes" htmlFor="checkout-notes">
+                </div>
+                <FormField label="Reason" htmlFor="checkout-reason">
                   <Input
-                    id="checkout-notes"
-                    value={checkOut.notes}
-                    onChange={(e) => setCheckOut((c) => ({ ...c, notes: e.target.value }))}
-                    placeholder="e.g. Visitor meeting completed successfully."
+                    id="checkout-reason"
+                    value={checkOut.reason}
+                    onChange={(e) => setCheckOut((c) => ({ ...c, reason: e.target.value }))}
+                    placeholder="e.g. Visit completed"
                   />
                 </FormField>
               </div>

@@ -40,10 +40,6 @@ const PURPOSE_OPTIONS: SelectOption[] = [
 const API_ERROR_ALIASES: Record<string, keyof VisitFormValues> = {
   "visitor.full_name": "fullName",
   full_name: "fullName",
-  "visitor.mobile": "mobile",
-  mobile: "mobile",
-  "visitor.email": "email",
-  email: "email",
   host_employee_public_id: "hostEmployeePublicId",
   location_public_id: "locationPublicId",
   visit_type: "visitType",
@@ -68,10 +64,6 @@ const DEFAULT_PLANNED_END = () => {
 function validate(v: VisitFormValues): Errors {
   const e: Errors = {};
   if (!v.fullName.trim()) e.fullName = "Visitor full name is required.";
-  if (!v.mobile.trim()) e.mobile = "Mobile number is required.";
-  else if (v.mobile.replace(/\D/g, "").length < 10) e.mobile = "Enter a valid 10-digit mobile number.";
-  if (!v.email.trim()) e.email = "Email is required.";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid email address.";
   if (!v.hostEmployeePublicId) e.hostEmployeePublicId = "Select the host employee.";
   if (!v.locationPublicId) e.locationPublicId = "Select a location.";
   if (!v.plannedStart) e.plannedStart = "Planned start is required.";
@@ -91,8 +83,6 @@ export default function NewVisitPage() {
 
   const [values, setValues] = React.useState<VisitFormValues>({
     fullName: "",
-    mobile: "",
-    email: "",
     hostEmployeePublicId: "",
     locationPublicId: "",
     visitType: "visitor",
@@ -195,28 +185,6 @@ export default function NewVisitPage() {
                   onChange={(e) => set("fullName", e.target.value)}
                   placeholder="e.g. Aarav Sharma"
                   invalid={Boolean(errors.fullName)}
-                  disabled={submitting}
-                />
-              </FormField>
-              <FormField label="Mobile" htmlFor="visitor-mobile" required error={errors.mobile}>
-                <Input
-                  id="visitor-mobile"
-                  type="tel"
-                  value={values.mobile}
-                  onChange={(e) => set("mobile", e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  invalid={Boolean(errors.mobile)}
-                  disabled={submitting}
-                />
-              </FormField>
-              <FormField label="Email" htmlFor="visitor-email" required error={errors.email}>
-                <Input
-                  id="visitor-email"
-                  type="email"
-                  value={values.email}
-                  onChange={(e) => set("email", e.target.value)}
-                  placeholder="e.g. aarav@example.com"
-                  invalid={Boolean(errors.email)}
                   disabled={submitting}
                 />
               </FormField>

@@ -33,13 +33,23 @@ export interface Device {
   gateId?: string;
   /** Backend connection_status (online/offline/error) when known. */
   connectionStatus?: string;
+  /** Backend device_model_id, when known. */
+  deviceModelId?: string;
 }
 
+/**
+ * Mirrors PDF #169/#171 device contract exactly:
+ * `tenant_id, location_id, device_code, device_name, device_type` plus
+ * `device_model_id, company_id, gate_id, serial_number, ip_address,
+ * connection_status, last_heartbeat_at, status, settings`.
+ * Endpoints/secrets/sync settings have no PDF contract and are not sent.
+ */
 export interface DeviceFormValues {
   serial: string;
   name: string;
   deviceType: DeviceType;
-  model: string;
+  /** Numeric device_model_id from /device-models ("" = none). */
+  deviceModelId: string;
   tenantId: string;
   /** Optional company public id / numeric id string ("" = none). */
   companyId: string;
@@ -47,18 +57,9 @@ export interface DeviceFormValues {
   location: string;
   /** Optional gate public id / numeric id string ("" = none). */
   gateId: string;
-  floor: string;
   ipAddress: string;
-  macAddress: string;
-  connectionType: ConnectionType;
-  httpEndpoint: string;
-  deviceSecretKey: string;
-  apiEndpoint: string;
-  syncInterval: number;
-  authenticationMode: AuthenticationMode;
-  storageCapacity: string;
-  heartbeatMonitoring: boolean;
-  autoFirmwareUpdate: boolean;
+  status: string;
+  connectionStatus: string;
 }
 
 export type DeviceListStatus = "online" | "warning" | "offline";

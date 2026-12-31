@@ -36,6 +36,17 @@ import {
   QuickGenerateReportModal,
 } from "@/components/features/dashboard";
 import { cn } from "@/lib/utils";
+import { listEmployees } from "@/lib/api/employees";
+import { listAttendance } from "@/lib/api/attendance";
+import { listDevices } from "@/lib/api/devices";
+import { listLocations } from "@/lib/api/locations";
+import { apiAttendanceToLiveEntry } from "@/lib/api/mappers";
+import { deviceEventsAdmin, employeeSubAdmin } from "@/lib/api/admin";
+import { useAuth } from "@/context/auth-context";
+import type { AttendanceApiRecord } from "@/types/attendance";
+import type { Device } from "@/types/devices";
+import type { Employee } from "@/types/employees";
+import type { OrgRow } from "@/types/organization";
 
 type QuickModalKey = "employee" | "location" | "report";
 
@@ -50,21 +61,8 @@ const quickActions: Array<
   { label: "Generate Report", icon: CalendarDays, primary: false, modal: "report" },
 ];
 
-const activity = [
-  { tone: "bg-success", text: "New employee onboarded - Priya Sharma", time: "1 min ago" },
-  { tone: "bg-danger", text: "Face verification failed - Employee #4021", time: "3 min ago" },
-  { tone: "bg-secondary", text: "New location added - Mumbai Branch", time: "5 min ago" },
-  { tone: "bg-success", text: "Payroll export completed - Finance Team", time: "12 min ago" },
-  { tone: "bg-danger", text: "Suspicious login attempt - Dubai Portal", time: "15 min ago" },
-];
-
-const attendanceSplit = [
-  { label: "Present", value: "84.7%", width: "84.7%", className: "bg-success" },
-  { label: "Late", value: "4.83%", width: "4.83%", className: "bg-warning" },
-  { label: "Absent", value: "10.4%", width: "10.4%", className: "bg-danger" },
-];
-
 type FeedRow = {
+  id: string;
   name: string;
   dept: string;
   location: string;
@@ -73,54 +71,23 @@ type FeedRow = {
   status: { label: string; late?: boolean };
 };
 
-const feed: FeedRow[] = [
-  { name: "Deepak Kumar", dept: "Production", location: "Pune Assembly Line", method: "face", time: "09:14 AM", status: { label: "On Time" } },
-  { name: "Jaci Shrestha", dept: "Security", location: "Main Headquarters", method: "rfid", time: "09:12 AM", status: { label: "On Time" } },
-  { name: "Priya Yadav", dept: "Production", location: "Pune Assembly Line", method: "face", time: "09:23 AM", status: { label: "Late 12min", late: true } },
-  { name: "Varun Singh", dept: "Logistics", location: "Chennai Warehouse", method: "fingerprint", time: "09:34 AM", status: { label: "On Time" } },
-  { name: "Sunita Devi", dept: "Operations", location: "Mumbai Central", method: "face", time: "09:05 AM", status: { label: "On Time" } },
-  { name: "Arjun Sharma", dept: "Sales", location: "Delhi Field", method: "face", time: "10:02 AM", status: { label: "On Time" } },
-];
-
 const methodMeta: Record<FeedRow["method"], { label: string; tone: "info" | "primary" | "success"; icon: React.ReactNode }> = {
   face: { label: "Face Verify", tone: "info", icon: <ScanFace className="h-3 w-3" /> },
   rfid: { label: "RFID Card", tone: "primary", icon: <CreditCard className="h-3 w-3" /> },
   fingerprint: { label: "Fingerprint", tone: "success", icon: <Fingerprint className="h-3 w-3" /> },
 };
 
-const methodDistribution = [
-  { name: "Face Verify", value: 2100, color: "#2563eb" },
-  { name: "RFID / Smartcard", value: 187, color: "#16a34a" },
-  { name: "Fingerprint", value: 132, color: "#d97706" },
-];
-
-const fieldStats = [
-  { label: "On Location", value: 389, className: "bg-success" },
-  { label: "Enroute / Commute", value: 32, className: "bg-warning" },
-  { label: "Location Pending", value: 24, className: "bg-neutral" },
-];
-
-const securityAlerts = [
-  { label: "Face Failures", value: 3 },
-  { label: "Overdue", value: 2 },
-  { label: "Duplicate Punches", value: 1 },
-  { label: "Unauthorized Access", value: 1 },
-];
-
 function DashboardHeader() {
   return (
     <div className="min-w-0">
-      <h1 className="truncate text-lg font-bold leading-tight text-foreground">
-        Smart Attendance Control Panel
-      </h1>
-      <p className="truncate text-xs text-foreground-muted">
-        Real-time workforce intelligence across all locations
-      </p>
+      <h1 className="truncate text-lg font-bold leading-tight text-foreground">Smart Attendance Control Panel</h1>
+      <p className="truncate text-xs text-foreground-muted">Real-time workforce intelligence across all locations</p>
     </div>
   );
 }
 
 function HeaderActions() {
+  const today = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
   return (
     <>
       <button
@@ -128,7 +95,7 @@ function HeaderActions() {
         className="hidden h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-muted sm:inline-flex"
       >
         <CalendarDays className="h-4 w-4 text-cta" />
-        Today, 04/03/2024
+        Today, {today}
         <ChevronDown className="h-3.5 w-3.5 text-foreground-muted" />
       </button>
       <span className="relative">
@@ -142,26 +109,143 @@ function HeaderActions() {
   );
 }
 
+interface DashboardData {
+  employeesTotal: number;
+  recordsToday: AttendanceApiRecord[];
+  employees: Employee[];
+  devices: Device[];
+  locationsCount: number;
+  criticalEvents: number;
+  eventsBySeverity: { label: string; value: number }[];
+  fieldOnLocation: number;
+}
+
 export default function AdminDashboardPage() {
   const [openModal, setOpenModal] = React.useState<QuickModalKey | null>(null);
   const closeModal = React.useCallback(() => setOpenModal(null), []);
+  const { user } = useAuth();
+  const tenantNumericId = user?.tenant_id ?? user?.tenantId ?? null;
+  const [data, setData] = React.useState<DashboardData | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const today = new Date().toISOString().slice(0, 10);
+    Promise.all([
+      listEmployees().catch(() => ({ employees: [] as Employee[], total: 0 })),
+      listAttendance(tenantNumericId, { from: today, to: today, perPage: 100, page: 1 }).catch(() => ({
+        records: [] as AttendanceApiRecord[],
+        total: 0,
+      })),
+      listDevices().catch(() => [] as Device[]),
+      listLocations("", tenantNumericId).catch(() => [] as OrgRow[]),
+      deviceEventsAdmin.list({ severity: "critical", per_page: 1, page: 1 }).catch(() => ({ total: 0 })),
+      employeeSubAdmin.tracking.currentLocations({ per_page: 1, page: 1 }).catch(() => ({ total: 0 })),
+      Promise.all(
+        (["critical", "error", "warning", "info"] as const).map((severity) =>
+          deviceEventsAdmin.list({ severity, per_page: 1, page: 1 }).catch(() => ({ total: 0 }))
+        )
+      ),
+    ]).then(([emps, att, devs, locs, critical, currentLocs, severityResults]) => {
+      if (cancelled) return;
+      setData({
+        employeesTotal: emps.total,
+        recordsToday: att.records,
+        employees: emps.employees,
+        devices: devs,
+        locationsCount: locs.length,
+        criticalEvents: critical.total,
+        eventsBySeverity: (["critical", "error", "warning", "info"] as const).map((severity, i) => ({
+          label: severity[0].toUpperCase() + severity.slice(1),
+          value: severityResults[i]?.total ?? 0,
+        })),
+        fieldOnLocation: currentLocs.total,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const records = data?.recordsToday ?? [];
+  const present = records.filter((r) => r.status !== "absent" && r.checkInAt).length;
+  const absent = records.filter((r) => r.status === "absent").length;
+  const late = records.filter((r) => r.lateMinutes > 0).length;
+  const totalToday = Math.max(records.length, data?.employeesTotal ?? 0, 1);
+  const pct = (n: number) => `${((n / totalToday) * 100).toFixed(1)}%`;
+
+  const attendanceSplit = [
+    { label: "Present", value: pct(present), width: pct(present), className: "bg-success" },
+    { label: "Late", value: pct(late), width: pct(late), className: "bg-warning" },
+    { label: "Absent", value: pct(absent), width: pct(absent), className: "bg-danger" },
+  ];
+
+  const employeeById = React.useMemo(
+    () => new Map((data?.employees ?? []).map((e) => [e.id, e])),
+    [data]
+  );
+
+  const feed: FeedRow[] = React.useMemo(() => {
+    return records.slice(0, 6).map((record) => {
+      const emp = record.employeePublicId ? employeeById.get(record.employeePublicId) : undefined;
+      const entry = apiAttendanceToLiveEntry(record, emp ? { employeeName: emp.fullName, department: emp.department, location: emp.location } : undefined);
+      return {
+        id: entry.id,
+        name: entry.employeeName,
+        dept: entry.department,
+        location: entry.location,
+        method: entry.method === "rfid" || entry.method === "fingerprint" ? entry.method : "face",
+        time: entry.timestamp,
+        status: { label: entry.verification === "late-entry" ? "Late" : "On Time", late: entry.verification === "late-entry" },
+      };
+    });
+  }, [records, employeeById]);
+
+  const methodDistribution = React.useMemo(() => {
+    const buckets = { face: 0, rfid: 0, fingerprint: 0, other: 0 };
+    for (const r of records) {
+      const source = (r.checkInSource ?? "").toLowerCase();
+      if (source.includes("rfid")) buckets.rfid += 1;
+      else if (source.includes("finger")) buckets.fingerprint += 1;
+      else if (source.includes("face")) buckets.face += 1;
+      else buckets.other += 1;
+    }
+    return [
+      { name: "Face Verify", value: buckets.face, color: "#2563eb" },
+      { name: "RFID / Smartcard", value: buckets.rfid, color: "#16a34a" },
+      { name: "Fingerprint", value: buckets.fingerprint, color: "#d97706" },
+      ...(buckets.other ? [{ name: "Other", value: buckets.other, color: "#64748b" }] : []),
+    ].filter((m) => m.value > 0);
+  }, [records]);
+
+  const devicesOnline = (data?.devices ?? []).filter((d) => d.connectionStatus === "online" || d.status === "active" || d.status === "online").length;
+  const devicesOffline = (data?.devices ?? []).length - devicesOnline;
+
+  const activity = React.useMemo(() => {
+    const items: { tone: string; text: string; time: string }[] = [];
+    for (const record of records.slice(0, 4)) {
+      const emp = record.employeePublicId ? employeeById.get(record.employeePublicId) : undefined;
+      items.push({
+        tone: record.lateMinutes > 0 ? "bg-warning" : "bg-success",
+        text: `${record.status === "absent" ? " marked absent" : ` checked in`}${emp ? ` — ${emp.fullName}` : ""}`,
+        time: record.checkInAt ?? record.attendanceDate,
+      });
+    }
+    if (data && data.criticalEvents > 0) {
+      items.push({ tone: "bg-danger", text: `${data.criticalEvents} critical device event(s) need attention`, time: "recent" });
+    }
+    return items.length ? items : [{ tone: "bg-secondary", text: "No recent activity yet", time: "—" }];
+  }, [records, employeeById, data]);
+
+  const totalMethodLogs = methodDistribution.reduce((sum, m) => sum + m.value, 0);
 
   return (
-    <DashboardLayout
-      guarded={false}
-      header={<DashboardHeader />}
-      headerActions={<HeaderActions />}
-      width="full"
-      className="space-y-5 pb-4"
-    >
-      {/* Search */}
+    <DashboardLayout guarded={false} header={<DashboardHeader />} headerActions={<HeaderActions />} width="full" className="space-y-5 pb-4">
       <div className="relative">
         <Input
           leftIcon={<Search />}
           rightIcon={
-            <kbd className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground-muted">
-              ⌘ K
-            </kbd>
+            <kbd className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground-muted">⌘ K</kbd>
           }
           className="h-11 rounded-lg pl-10 text-sm"
           placeholder="Quick search for employees, locations, reports..."
@@ -169,71 +253,68 @@ export default function AdminDashboardPage() {
         />
       </div>
 
-      {/* Primary stats */}
       <StatGrid cols={4}>
         <StatCard
           label="Total Employees"
-          value={2847}
+          value={data ? data.employeesTotal : "—"}
           tone="success"
           icon={<Users />}
-          footer={<span className="font-semibold text-success">+142 this month</span>}
+          footer={<span className="font-semibold text-success">From employees API</span>}
         />
         <StatCard
           label="Present Today"
-          value={2412}
+          value={data ? present : "—"}
           tone="success"
           icon={<UserCheck />}
-          footer={<span className="font-semibold text-success">84.7% Active</span>}
+          footer={<span className="font-semibold text-success">{data ? `${pct(present)} of staff` : ""}</span>}
         />
         <StatCard
           label="Absent Today"
-          value={298}
+          value={data ? absent : "—"}
           tone="danger"
           icon={<UserX />}
-          footer={<span className="font-semibold text-danger">10.5% of staff</span>}
+          footer={<span className="font-semibold text-danger">{data ? `${pct(absent)} of staff` : ""}</span>}
         />
         <StatCard
           label="Late Today"
-          value={137}
+          value={data ? late : "—"}
           tone="warning"
           icon={<Clock />}
-          footer={<span className="font-semibold text-warning">+22 today</span>}
+          footer={<span className="font-semibold text-warning">{data ? `${pct(late)} of staff` : ""}</span>}
         />
       </StatGrid>
 
-      {/* Secondary stats */}
       <StatGrid cols={4}>
         <StatCard
           label="Total Locations"
-          value={486}
+          value={data ? data.locationsCount : "—"}
           tone="info"
           icon={<MapPin />}
           footer={<span className="font-semibold text-secondary">Active</span>}
         />
         <StatCard
-          label="Active Workforces"
-          value={2361}
+          label="Devices Online"
+          value={data ? devicesOnline : "—"}
           tone="accent"
           icon={<Briefcase />}
-          footer={<span className="font-semibold text-secondary">On shift now</span>}
+          footer={<span className="font-semibold text-secondary">Reporting heartbeat</span>}
         />
         <StatCard
-          label="Devices Offline (24h)"
-          value="23 Devices"
+          label="Devices Offline"
+          value={data ? `${devicesOffline} Devices` : "—"}
           tone="danger"
           accent
           icon={<MonitorOff />}
         />
         <StatCard
-          label="Open Security Incidents (24h)"
-          value="8 Incidents"
+          label="Critical Device Events"
+          value={data ? `${data.criticalEvents} Events` : "—"}
           tone="danger"
           accent
           icon={<ShieldAlert />}
         />
       </StatGrid>
 
-      {/* Quick actions + activity */}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title="Quick Actions" />
@@ -267,8 +348,8 @@ export default function AdminDashboardPage() {
             }
           />
           <ul className="divide-y divide-border">
-            {activity.map((item) => (
-              <li key={item.text} className="flex items-start gap-3 py-2.5 first:pt-0 last:border-0 last:pb-0">
+            {activity.map((item, i) => (
+              <li key={`${item.text}-${i}`} className="flex items-start gap-3 py-2.5 first:pt-0 last:border-0 last:pb-0">
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", item.tone)} aria-hidden />
                 <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground-secondary">
                   {item.text} <span className="text-foreground-muted">• {item.time}</span>
@@ -279,17 +360,11 @@ export default function AdminDashboardPage() {
         </Card>
       </div>
 
-      {/* Attendance status bar */}
       <Card>
         <CardHeader title="Today's Attendance Status" />
         <div className="flex h-5 w-full overflow-hidden rounded-full bg-neutral-bg">
           {attendanceSplit.map((seg) => (
-            <div
-              key={seg.label}
-              className={cn("flex items-center overflow-hidden", seg.className)}
-              style={{ width: seg.width }}
-              title={`${seg.label} ${seg.value}`}
-            />
+            <div key={seg.label} className={cn("flex items-center overflow-hidden", seg.className)} style={{ width: seg.width }} title={`${seg.label} ${seg.value}`} />
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -303,7 +378,6 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      {/* Live feed */}
       <Card padding="none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div>
@@ -327,42 +401,50 @@ export default function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {feed.map((row) => {
-                const method = methodMeta[row.method];
-                return (
-                  <tr key={row.name} className="transition-colors hover:bg-surface-muted">
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={row.name} size="xs" />
-                        <div className="min-w-0 leading-tight">
-                          <p className="truncate text-[13px] font-semibold text-foreground">{row.name}</p>
-                          <p className="truncate text-[11px] text-foreground-muted">{row.dept}</p>
+              {feed.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-foreground-muted">
+                    No check-ins recorded for today yet.
+                  </td>
+                </tr>
+              ) : (
+                feed.map((row) => {
+                  const method = methodMeta[row.method];
+                  return (
+                    <tr key={row.id} className="transition-colors hover:bg-surface-muted">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={row.name} size="xs" />
+                          <div className="min-w-0 leading-tight">
+                            <p className="truncate text-[13px] font-semibold text-foreground">{row.name}</p>
+                            <p className="truncate text-[11px] text-foreground-muted">{row.dept}</p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 text-[13px] text-foreground-secondary">{row.location}</td>
-                    <td className="px-5 py-3">
-                      <Badge tone={method.tone} variant="soft" leftIcon={method.icon}>
-                        {method.label}
-                      </Badge>
-                    </td>
-                    <td className="px-5 py-3 text-[13px] font-medium tabular-nums text-foreground">
-                      {row.time}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <Badge tone={row.status.late ? "warning" : "success"} variant="soft">
-                        {row.status.label}
-                      </Badge>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                      <td className="px-5 py-3 text-[13px] text-foreground-secondary">{row.location}</td>
+                      <td className="px-5 py-3">
+                        <Badge tone={method.tone} variant="soft" leftIcon={method.icon}>
+                          {method.label}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3 text-[13px] font-medium tabular-nums text-foreground">{row.time}</td>
+                      <td className="px-5 py-3 text-right">
+                        <Badge tone={row.status.late ? "warning" : "success"} variant="soft">
+                          {row.status.label}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-foreground-muted">
-          <span>Showing 6 of 2,412 check-ins today</span>
+          <span>
+            Showing {feed.length} of {present} check-ins today
+          </span>
           <Link href="/attendance" className="inline-flex items-center gap-1 font-semibold text-cta hover:underline">
             View All Attendance
             <ArrowRight className="h-3.5 w-3.5" />
@@ -370,26 +452,22 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      {/* Bottom widgets */}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader title="Attendance Method Distribution" />
           <div className="h-48 w-full">
-            <DonutChart
-              data={methodDistribution}
-              centerValue="2.4k"
-              centerLabel="Total Logs"
-              thickness={20}
-            />
+            {methodDistribution.length ? (
+              <DonutChart data={methodDistribution} centerValue={String(totalMethodLogs)} centerLabel="Total Logs" thickness={20} />
+            ) : (
+              <p className="flex h-full items-center justify-center text-sm text-foreground-muted">No check-in sources today yet.</p>
+            )}
           </div>
           <ul className="mt-4 space-y-2">
             {methodDistribution.map((m) => (
               <li key={m.name} className="flex items-center gap-2 text-xs text-foreground-secondary">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: m.color }} aria-hidden />
                 <span className="flex-1">{m.name}</span>
-                <span className="font-semibold text-foreground">
-                  {m.value >= 1000 ? `${(m.value / 1000).toFixed(1)}k` : m.value}
-                </span>
+                <span className="font-semibold text-foreground">{m.value}</span>
               </li>
             ))}
           </ul>
@@ -405,8 +483,7 @@ export default function AdminDashboardPage() {
             <div
               className="absolute inset-0 opacity-60"
               style={{
-                backgroundImage:
-                  "linear-gradient(#94a3b833 1px, transparent 1px), linear-gradient(90deg, #94a3b833 1px, transparent 1px)",
+                backgroundImage: "linear-gradient(#94a3b833 1px, transparent 1px), linear-gradient(90deg, #94a3b833 1px, transparent 1px)",
                 backgroundSize: "28px 28px",
               }}
             />
@@ -420,37 +497,24 @@ export default function AdminDashboardPage() {
 
           <div className="mt-4 flex items-end justify-between">
             <div>
-              <p className="text-2xl font-bold leading-none text-primary">445</p>
-              <p className="mt-1 text-xs text-foreground-muted">Field Employees</p>
+              <p className="text-2xl font-bold leading-none text-primary">{data ? data.fieldOnLocation : "—"}</p>
+              <p className="mt-1 text-xs text-foreground-muted">Field Employees With Current Location</p>
             </div>
             <Link href="/locations" className="text-xs font-semibold text-cta hover:underline">
               View Map
             </Link>
           </div>
-
-          <ul className="mt-4 space-y-2">
-            {fieldStats.map((s) => (
-              <li key={s.label} className="flex items-center gap-2 text-xs text-foreground-secondary">
-                <span className={cn("h-2.5 w-2.5 rounded-full", s.className)} aria-hidden />
-                <span className="flex-1">{s.label}</span>
-                <span className="font-semibold text-foreground">{s.value}</span>
-              </li>
-            ))}
-          </ul>
         </Card>
 
         <Card>
-          <CardHeader title="Security Alerts" />
+          <CardHeader title="Device Event Severity" />
           <div className="py-2 text-center">
-            <p className="text-5xl font-bold leading-none text-danger">8</p>
-            <p className="mt-2 text-xs text-foreground-muted">total alerts today</p>
+            <p className="text-5xl font-bold leading-none text-danger">{data ? data.criticalEvents : "—"}</p>
+            <p className="mt-2 text-xs text-foreground-muted">critical events</p>
           </div>
           <ul className="mt-4 space-y-2">
-            {securityAlerts.map((alert) => (
-              <li
-                key={alert.label}
-                className="flex items-center justify-between rounded-md bg-danger-bg px-3 py-2 text-xs"
-              >
+            {(data?.eventsBySeverity ?? []).map((alert) => (
+              <li key={alert.label} className="flex items-center justify-between rounded-md bg-danger-bg px-3 py-2 text-xs">
                 <span className="inline-flex items-center gap-2 text-foreground-secondary">
                   <ShieldAlert className="h-3.5 w-3.5 text-danger" />
                   {alert.label}

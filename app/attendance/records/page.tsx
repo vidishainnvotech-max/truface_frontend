@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, PenLine } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -13,7 +13,10 @@ import {
   AttendanceGlobalSearch,
   AttendanceRecordsTable,
 } from "@/components/features/attendance";
-import { listAttendance, checkInAttendance, checkOutAttendance } from "@/lib/api/attendance";
+import { Modal } from "@/components/ui/Modal";
+import { Input } from "@/components/ui/Input";
+import { FormField } from "@/components/common/Form";
+import { listAttendance, checkInAttendance, checkOutAttendance, manualAttendance } from "@/lib/api/attendance";
 import { listEmployees } from "@/lib/api/employees";
 import { apiAttendanceToListRecord } from "@/lib/api/mappers";
 import { useAuth } from "@/context/auth-context";
@@ -36,6 +39,41 @@ export default function AttendanceRecordsPage() {
   const [tick, setTick] = React.useState(0);
   const [punchEmployeeId, setPunchEmployeeId] = React.useState("");
   const [punching, setPunching] = React.useState<"in" | "out" | null>(null);
+  const [manualOpen, setManualOpen] = React.useState(false);
+  const [manualBusy, setManualBusy] = React.useState(false);
+  const [manualDate, setManualDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [manualStatus, setManualStatus] = React.useState("present");
+  const [manualRemarks, setManualRemarks] = React.useState("");
+  const [manualCheckIn, setManualCheckIn] = React.useState("");
+  const [manualCheckOut, setManualCheckOut] = React.useState("");
+  const [manualRecordVersion, setManualRecordVersion] = React.useState("");
+
+  const submitManual = async () => {
+    if (!punchEmployeeId) {
+      toast.error("Select an employee first.");
+      return;
+    }
+    setManualBusy(true);
+    try {
+      await manualAttendance({
+        employeePublicId: punchEmployeeId,
+        attendanceDate: manualDate,
+        status: manualStatus,
+        remarks: manualRemarks.trim() || undefined,
+        checkInAt: manualCheckIn || undefined,
+        checkOutAt: manualCheckOut || undefined,
+        recordVersion: manualRecordVersion.trim() ? Number(manualRecordVersion) : undefined,
+        tenantId: tenantNumericId,
+      });
+      toast.success("Attendance saved successfully.");
+      setManualOpen(false);
+      setTick((t) => t + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save attendance.");
+    } finally {
+      setManualBusy(false);
+    }
+  };
 
   React.useEffect(() => {
     let cancelled = false;
@@ -170,8 +208,85 @@ export default function AttendanceRecordsPage() {
           >
             Check Out
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<PenLine className="h-3.5 w-3.5" />}
+            onClick={() => setManualOpen(true)}
+          >
+            Manual Entry
+          </Button>
         </div>
       </Card>
+
+      <Modal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        title="Add or correct attendance"
+        description="Creates a new record, or corrects an existing one when a record version is provided."
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setManualOpen(false)} disabled={manualBusy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void submitManual()} loading={manualBusy} disabled={!punchEmployeeId}>
+              Save attendance
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Employee" htmlFor="manual-employee" required>
+            <Select
+              id="manual-employee"
+              options={[{ label: "Select employee", value: "" }, ...employeeOptions]}
+              value={punchEmployeeId}
+              onChange={setPunchEmployeeId}
+            />
+          </FormField>
+          <FormField label="Date" htmlFor="manual-date" required>
+            <Input id="manual-date" type="date" value={manualDate} onChange={(e) => setManualDate(e.target.value)} />
+          </FormField>
+          <FormField label="Status" htmlFor="manual-status" required>
+            <Select
+              id="manual-status"
+              value={manualStatus}
+              options={[
+                { label: "Present", value: "present" },
+                { label: "Absent", value: "absent" },
+                { label: "Half Day", value: "half_day" },
+                { label: "Late", value: "late" },
+                { label: "On Leave", value: "on_leave" },
+              ]}
+              onChange={setManualStatus}
+            />
+          </FormField>
+          <FormField label="Record Version (corrections only)" htmlFor="manual-version">
+            <Input
+              id="manual-version"
+              type="number"
+              value={manualRecordVersion}
+              onChange={(e) => setManualRecordVersion(e.target.value)}
+              placeholder="Leave blank for new records"
+            />
+          </FormField>
+          <FormField label="Check In At" htmlFor="manual-checkin">
+            <Input id="manual-checkin" type="datetime-local" value={manualCheckIn} onChange={(e) => setManualCheckIn(e.target.value)} />
+          </FormField>
+          <FormField label="Check Out At" htmlFor="manual-checkout">
+            <Input id="manual-checkout" type="datetime-local" value={manualCheckOut} onChange={(e) => setManualCheckOut(e.target.value)} />
+          </FormField>
+          <FormField label="Remarks" htmlFor="manual-remarks" className="sm:col-span-2">
+            <Input
+              id="manual-remarks"
+              value={manualRemarks}
+              onChange={(e) => setManualRemarks(e.target.value)}
+              placeholder="e.g. Confirmed by manager"
+            />
+          </FormField>
+        </div>
+      </Modal>
 
       {loading && rows.length === 0 ? (
         <div className="flex items-center justify-center rounded-lg border border-border bg-surface py-16">

@@ -1,8 +1,9 @@
 "use client";
 
 import { TenantArchitecture } from "@/components/features/tenants";
-import { mockTenants } from "@/lib/mock-data";
+import { useFirstTenant } from "@/lib/use-first-tenant";
 
 export default function ArchitecturePage() {
-  return <TenantArchitecture tenant={mockTenants[0]} />;
+  const tenant = useFirstTenant();
+  return <TenantArchitecture tenant={tenant} />;
 }

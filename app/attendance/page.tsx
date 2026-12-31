@@ -21,7 +21,6 @@ import {
   dateRangeOptions,
   hubOptions,
 } from "@/config/attendance-options";
-import { mockAuthMethodShare, mockWeeklyAttendanceRate } from "@/lib/mock-attendance";
 import { listAttendance } from "@/lib/api/attendance";
 import { listEmployees } from "@/lib/api/employees";
 import { apiAttendanceToTodayLog } from "@/lib/api/mappers";
@@ -42,8 +41,10 @@ export default function AttendanceDashboardPage() {
   const [department, setDepartment] = React.useState("all");
   const [segment, setSegment] = React.useState("factory");
 
-  const [todayLog, setTodayLog] = React.useState<AttendanceTodayLog[]>([]);
-  const [stats, setStats] = React.useState({ present: 0, absent: 0, late: 0, early: 0, totalEmployees: 0 });
+const [todayLog, setTodayLog] = React.useState<AttendanceTodayLog[]>([]);
+const [weeklyRate, setWeeklyRate] = React.useState<{ day: string; rate: number }[]>([]);
+const [authShare, setAuthShare] = React.useState<{ label: string; value: number; color: string }[]>([]);
+const [stats, setStats] = React.useState({ present: 0, absent: 0, late: 0, early: 0, totalEmployees: 0 });
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [tick, setTick] = React.useState(0);
 
@@ -60,7 +61,14 @@ export default function AttendanceDashboardPage() {
         // absent count falls back to 0 below
       }
       try {
-        const { records } = await listAttendance(tenantNumericId);
+        const weekStartDate = new Date();
+        weekStartDate.setDate(weekStartDate.getDate() - 6);
+        const { records } = await listAttendance(tenantNumericId, {
+          from: weekStartDate.toISOString().slice(0, 10),
+          to: new Date().toISOString().slice(0, 10),
+          perPage: 100,
+          page: 1,
+        });
         if (cancelled) return;
         const todayKey = new Date().toISOString().slice(0, 10);
         const todays = records.filter((r: AttendanceApiRecord) => r.attendanceDate.slice(0, 10) === todayKey);
@@ -79,11 +87,43 @@ export default function AttendanceDashboardPage() {
         );
         setStats({
           present: presentIds.size,
-          absent: totalEmployees !== null ? Math.max(0, totalEmployees - presentIds.size) : 0,
+          absent: totalEmployees !== null ? Math.max(0, totalEmployees - presentIds.size) : todays.filter((r) => r.status === "absent").length,
           late: todays.filter((r) => r.lateMinutes > 0).length,
           early: todays.filter((r) => r.earlyDepartureMinutes > 0).length,
           totalEmployees: totalEmployees ?? presentIds.size,
         });
+        // Weekly attendance rate from the fetched week (distinct present / total employees).
+        const denom = totalEmployees ?? presentIds.size;
+        const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const weekly: { day: string; rate: number }[] = [];
+        for (let offset = 6; offset >= 0; offset -= 1) {
+          const d = new Date();
+          d.setDate(d.getDate() - offset);
+          const key = d.toISOString().slice(0, 10);
+          const presentThatDay = new Set(
+            records.filter((r: AttendanceApiRecord) => r.attendanceDate.slice(0, 10) === key && r.checkInAt).map((r: AttendanceApiRecord) => r.employeePublicId)
+          ).size;
+          weekly.push({ day: dayLabels[d.getDay()], rate: denom > 0 ? Number(((presentThatDay / denom) * 100).toFixed(1)) : 0 });
+        }
+        setWeeklyRate(weekly);
+        // Auth method share from today's check-in sources.
+        const buckets = { rfid: 0, face: 0, fingerprint: 0, other: 0 };
+        for (const r of todays) {
+          if (!r.checkInAt) continue;
+          const source = (r.checkInSource ?? "").toLowerCase();
+          if (source.includes("rfid")) buckets.rfid += 1;
+          else if (source.includes("finger")) buckets.fingerprint += 1;
+          else if (source.includes("face")) buckets.face += 1;
+          else buckets.other += 1;
+        }
+        const totalChecks = buckets.rfid + buckets.face + buckets.fingerprint + buckets.other;
+        const share = (n: number) => (totalChecks > 0 ? Math.round((n / totalChecks) * 100) : 0);
+        setAuthShare([
+          { label: "RFID Smartcard", value: share(buckets.rfid), color: "#2563eb" },
+          { label: "Face ID Scan", value: share(buckets.face), color: "#16a34a" },
+          { label: "Fingerprint Scanner", value: share(buckets.fingerprint), color: "#d97706" },
+          ...(buckets.other > 0 ? [{ label: "Other", value: share(buckets.other), color: "#64748b" }] : []),
+        ]);
         setLoadError(null);
       } catch (err) {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : "Failed to load attendance.");
@@ -193,11 +233,15 @@ export default function AttendanceDashboardPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartCard
           title="Weekly Attendance Rate (%)"
-          action={<span className="text-xs font-semibold text-success">Avg: 83.4%</span>}
+          action={
+            <span className="text-xs font-semibold text-success">
+              Avg: {weeklyRate.length ? `${(weeklyRate.reduce((sum, d) => sum + d.rate, 0) / weeklyRate.length).toFixed(1)}%` : "—"}
+            </span>
+          }
           height={280}
         >
           <LineChart
-            data={mockWeeklyAttendanceRate}
+            data={weeklyRate}
             series={[{ key: "rate", label: "Attendance Rate", color: "#2563eb" }]}
             xKey="day"
             area
@@ -212,7 +256,7 @@ export default function AttendanceDashboardPage() {
           <Card>
             <CardHeader title="Auth Method Share" />
             <ul className="space-y-4">
-              {mockAuthMethodShare.map((m) => (
+              {authShare.map((m) => (
                 <li key={m.label}>
                   <div className="mb-1.5 flex items-center justify-between text-xs">
                     <span className="font-medium text-foreground-secondary">{m.label}</span>
@@ -240,8 +284,12 @@ export default function AttendanceDashboardPage() {
               <div className="h-32 w-32 shrink-0">
                 <DonutChart
                   data={[]}
-                  gauge={{ value: 96, max: 100, color: "#16a34a" }}
-                  centerValue="96%"
+                  gauge={{
+                    value: stats.present + stats.absent > 0 ? Math.round((stats.present / (stats.present + stats.absent)) * 100) : 0,
+                    max: 100,
+                    color: "#16a34a",
+                  }}
+                  centerValue={`${stats.present + stats.absent > 0 ? Math.round((stats.present / (stats.present + stats.absent)) * 100) : 0}%`}
                   centerLabel="Success"
                   thickness={14}
                 />
@@ -249,11 +297,11 @@ export default function AttendanceDashboardPage() {
               <ul className="space-y-3 text-xs">
                 <li className="flex items-center gap-2.5 text-foreground-secondary">
                   <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden />
-                  Success <span className="font-bold text-foreground tabular-nums">(2,315)</span>
+                  Success <span className="font-bold text-foreground tabular-nums">({stats.present})</span>
                 </li>
                 <li className="flex items-center gap-2.5 text-foreground-secondary">
                   <span className="h-2.5 w-2.5 rounded-full bg-danger" aria-hidden />
-                  Failed attempts <span className="font-bold text-foreground tabular-nums">(97)</span>
+                  Failed attempts <span className="font-bold text-foreground tabular-nums">({stats.absent})</span>
                 </li>
               </ul>
             </div>

@@ -37,8 +37,11 @@ const statusOptions: SelectOption<"active" | "inactive">[] = [
 
 function groupToFormValues(g: EmployeeGroup): EmployeeGroupFormValues {
   return {
+    code: g.code,
     name: g.name,
     groupType: g.groupType,
+    companyId: g.companyId !== null ? String(g.companyId) : "",
+    parentGroupId: g.parentGroupId !== null ? String(g.parentGroupId) : "",
     description: g.description,
     externalCode: g.externalCode,
     sortOrder: String(g.sortOrder),
@@ -50,8 +53,11 @@ function groupToFormValues(g: EmployeeGroup): EmployeeGroupFormValues {
 }
 
 const emptyValues: EmployeeGroupFormValues = {
+  code: "",
   name: "",
   groupType: "general",
+  companyId: "",
+  parentGroupId: "",
   description: "",
   externalCode: "",
   sortOrder: "0",
@@ -61,8 +67,9 @@ const emptyValues: EmployeeGroupFormValues = {
   settings: "",
 };
 
-function validate(v: EmployeeGroupFormValues): Errors {
+function validate(v: EmployeeGroupFormValues, mode: "create" | "edit"): Errors {
   const e: Errors = {};
+  if (mode === "create" && !v.code.trim()) e.code = "Code is required.";
   if (!v.name.trim()) e.name = "Name is required.";
   if (v.sortOrder.trim() && !Number.isFinite(Number(v.sortOrder))) e.sortOrder = "Sort order must be a number.";
   if (v.settings.trim()) {
@@ -110,7 +117,7 @@ export function EmployeeGroupForm({ mode, group, onSubmit, onCancel }: EmployeeG
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validate(values);
+    const errs = validate(values, mode);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSubmitting(true);
@@ -131,6 +138,18 @@ export function EmployeeGroupForm({ mode, group, onSubmit, onCancel }: EmployeeG
     <form onSubmit={handleSubmit} noValidate>
       <Card padding="lg">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {mode === "create" && (
+            <FormField label="Code" htmlFor="grp-code" required error={errors.code}>
+              <Input
+                id="grp-code"
+                value={values.code}
+                onChange={(e) => set("code", e.target.value)}
+                placeholder="e.g. GRP01"
+                invalid={Boolean(errors.code)}
+                disabled={submitting}
+              />
+            </FormField>
+          )}
           <FormField label="Name" htmlFor="grp-name" required error={errors.name}>
             <Input
               id="grp-name"
@@ -167,6 +186,24 @@ export function EmployeeGroupForm({ mode, group, onSubmit, onCancel }: EmployeeG
               value={values.sortOrder}
               onChange={(e) => set("sortOrder", e.target.value)}
               invalid={Boolean(errors.sortOrder)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Company ID (optional)" htmlFor="grp-company" error={errors.companyId}>
+            <Input
+              id="grp-company"
+              type="number"
+              value={values.companyId ?? ""}
+              onChange={(e) => set("companyId", e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Parent Group ID (optional)" htmlFor="grp-parent" error={errors.parentGroupId}>
+            <Input
+              id="grp-parent"
+              type="number"
+              value={values.parentGroupId ?? ""}
+              onChange={(e) => set("parentGroupId", e.target.value)}
               disabled={submitting}
             />
           </FormField>

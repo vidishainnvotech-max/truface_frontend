@@ -30,6 +30,8 @@ import {
   listDesignations,
   updateDesignation,
 } from "@/lib/api/designations";
+import { createPlant, deletePlant, listPlants, updatePlant } from "@/lib/api/plants";
+import { createCostCentre, deleteCostCentre, listCostCentres, updateCostCentre } from "@/lib/api/cost-centres";
 import { orgEntityConfigs } from "@/config/organization";
 import type { OrgEntityKey, OrgRow, OrgRowsByEntity } from "@/types/organization";
 import type { OrgRenderCtx } from "@/config/organization";
@@ -72,6 +74,8 @@ const API_LISTS: Partial<
   departments: (k, n) => listDepartments(k, n),
   grades: (k, n) => listGrades(k, n),
   designations: (k, n) => listDesignations(k, n),
+  plants: (k, n) => listPlants(k, n),
+  cost_centres: (k, n) => listCostCentres(k, n),
 };
 
 /** Entities persisted through the real API (create/update/delete). */
@@ -89,6 +93,8 @@ export const API_BACKED_ENTITIES: OrgEntityKey[] = [
   "departments",
   "grades",
   "designations",
+  "plants",
+  "cost_centres",
 ];
 
 const API_SAVES: Partial<
@@ -114,6 +120,8 @@ const API_SAVES: Partial<
   departments: { create: createDepartment, update: updateDepartment, remove: deleteDepartment },
   grades: { create: createGrade, update: updateGrade, remove: deleteGrade },
   designations: { create: createDesignation, update: updateDesignation, remove: deleteDesignation },
+  plants: { create: createPlant, update: updatePlant, remove: deletePlant },
+  cost_centres: { create: createCostCentre, update: updateCostCentre, remove: deleteCostCentre },
 };
 
 export interface OrgStoreSnapshot {

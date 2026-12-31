@@ -3,13 +3,14 @@
 import * as React from "react";
 import { notFound, useParams } from "next/navigation";
 import { OrgCompanyWorkspace } from "@/components/features/tenants";
-import { mockTenants } from "@/lib/mock-data";
+import { useFirstTenant } from "@/lib/use-first-tenant";
 
 function CompanyWorkspaceContent() {
   const { companyId } = useParams<{ companyId: string }>();
+  const tenant = useFirstTenant();
   if (!companyId) notFound();
 
-  return <OrgCompanyWorkspace tenant={mockTenants[0]} companyId={companyId} />;
+  return <OrgCompanyWorkspace tenant={tenant} companyId={companyId} />;
 }
 
 export default function CompanyWorkspacePage() {

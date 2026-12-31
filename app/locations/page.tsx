@@ -1,38 +1,32 @@
 "use client";
 
-import * as React from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import {
-  LocationsTable,
-  LocationsPageTitle,
-  LocationsHeaderActions,
-  LocationsGlobalSearch,
-} from "@/components/features/locations";
-import { mockLocations } from "@/lib/mock-locations";
-import type { LocationListItem } from "@/types/locations";
+import { AdminEntityWorkspace } from "@/components/features/admin/AdminEntityWorkspace";
+import { enc, rowId } from "@/lib/api/admin";
+import { locationsConfig } from "@/config/admin-modules";
 
 export default function LocationsPage() {
-  const [locations, setLocations] = React.useState<LocationListItem[]>(mockLocations);
-
-  const handleDelete = async (location: LocationListItem) => {
-    setLocations((prev) => prev.filter((l) => l.id !== location.id));
-  };
-
   return (
     <DashboardLayout
-      guarded={false}
       header={
-        <LocationsPageTitle
-          title="Locations"
-          subtitle="Manage geographic enterprise nodes, geofencing parameters, and physical industrial scanners"
-        />
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold leading-tight text-foreground">Locations</h1>
+          <p className="truncate text-xs text-foreground-muted">Work locations with geofence and attendance settings</p>
+        </div>
       }
-      headerActions={<LocationsHeaderActions />}
       width="full"
       className="space-y-5 pb-4"
     >
-      <LocationsGlobalSearch />
-      <LocationsTable locations={locations} onDelete={handleDelete} />
+      <AdminEntityWorkspace
+        config={{
+          ...locationsConfig,
+          linkAction: {
+            label: "Tracking",
+            href: (row) => `/locations/${enc(rowId(row))}/tracking`,
+          },
+        }}
+        embedded
+      />
     </DashboardLayout>
   );
 }

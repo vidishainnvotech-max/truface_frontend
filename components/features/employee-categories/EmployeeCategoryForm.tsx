@@ -39,6 +39,7 @@ const statusOptions: SelectOption<"active" | "inactive">[] = [
 
 function categoryToFormValues(c: EmployeeCategory): EmployeeCategoryFormValues {
   return {
+    code: c.code,
     name: c.name,
     categoryClass: c.categoryClass,
     description: c.description,
@@ -51,6 +52,7 @@ function categoryToFormValues(c: EmployeeCategory): EmployeeCategoryFormValues {
 }
 
 const emptyValues: EmployeeCategoryFormValues = {
+  code: "",
   name: "",
   categoryClass: "",
   description: "",
@@ -61,8 +63,9 @@ const emptyValues: EmployeeCategoryFormValues = {
   status: "active",
 };
 
-function validate(v: EmployeeCategoryFormValues): Errors {
+function validate(v: EmployeeCategoryFormValues, mode: "create" | "edit"): Errors {
   const e: Errors = {};
+  if (mode === "create" && !v.code.trim()) e.code = "Code is required.";
   if (!v.name.trim()) e.name = "Name is required.";
   if (!v.categoryClass.trim()) e.categoryClass = "Category class is required.";
   return e;
@@ -102,7 +105,7 @@ export function EmployeeCategoryForm({ mode, category, onSubmit, onCancel }: Emp
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validate(values);
+    const errs = validate(values, mode);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSubmitting(true);
@@ -123,6 +126,18 @@ export function EmployeeCategoryForm({ mode, category, onSubmit, onCancel }: Emp
     <form onSubmit={handleSubmit} noValidate>
       <Card padding="lg">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {mode === "create" && (
+            <FormField label="Code" htmlFor="cat-code" required error={errors.code}>
+              <Input
+                id="cat-code"
+                value={values.code}
+                onChange={(e) => set("code", e.target.value)}
+                placeholder="e.g. STAFF01"
+                invalid={Boolean(errors.code)}
+                disabled={submitting}
+              />
+            </FormField>
+          )}
           <FormField label="Name" htmlFor="cat-name" required error={errors.name}>
             <Input
               id="cat-name"
@@ -161,6 +176,59 @@ export function EmployeeCategoryForm({ mode, category, onSubmit, onCancel }: Emp
               disabled={submitting}
               rows={3}
               className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </FormField>
+          <FormField label="Company ID (optional)" htmlFor="cat-company" error={errors.companyId}>
+            <Input
+              id="cat-company"
+              type="number"
+              value={values.companyId ?? ""}
+              onChange={(e) => set("companyId", e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Statutory Classification (optional)" htmlFor="cat-statutory" error={errors.statutoryClassification}>
+            <Input
+              id="cat-statutory"
+              value={values.statutoryClassification ?? ""}
+              onChange={(e) => set("statutoryClassification", e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Color Hex (optional)" htmlFor="cat-color" error={errors.colorHex}>
+            <Input
+              id="cat-color"
+              value={values.colorHex ?? ""}
+              onChange={(e) => set("colorHex", e.target.value)}
+              placeholder="#2563eb"
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Sort Order (optional)" htmlFor="cat-sort" error={errors.sortOrder}>
+            <Input
+              id="cat-sort"
+              type="number"
+              value={values.sortOrder ?? ""}
+              onChange={(e) => set("sortOrder", e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Effective From (optional)" htmlFor="cat-from" error={errors.effectiveFrom}>
+            <Input
+              id="cat-from"
+              type="date"
+              value={values.effectiveFrom ?? ""}
+              onChange={(e) => set("effectiveFrom", e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Effective To (optional)" htmlFor="cat-to" error={errors.effectiveTo}>
+            <Input
+              id="cat-to"
+              type="date"
+              value={values.effectiveTo ?? ""}
+              onChange={(e) => set("effectiveTo", e.target.value)}
+              disabled={submitting}
             />
           </FormField>
           <FormField label="Status" htmlFor="cat-status">

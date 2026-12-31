@@ -24,7 +24,7 @@ export async function getEmployeeCategory(publicId: string): Promise<EmployeeCat
 export async function createEmployeeCategory(values: EmployeeCategoryFormValues): Promise<EmployeeCategory> {
   const body = await request<{ data?: unknown }>("/api/employee-categories", {
     method: "POST",
-    body: JSON.stringify(employeeCategoryToApiPayload(values)),
+    body: JSON.stringify(employeeCategoryToApiPayload(values, { includeCode: true })),
   });
   const raw = body?.data ?? body;
   if (!raw || typeof raw !== "object") throw new ApiError("Unexpected response from server.", 500);

@@ -43,12 +43,17 @@ export interface Visit {
   updatedAt: string;
 }
 
+/**
+ * Mirrors PDF #390 create body: `visitor{full_name}` (mobile/email exist only
+ * on `guests[]`, not on the primary visitor), host/location public ids,
+ * visit_type, purpose_code/description, planned window, escort_required,
+ * plus optional company_public_id / retention_until.
+ */
 export interface VisitFormValues {
   fullName: string;
-  mobile: string;
-  email: string;
   hostEmployeePublicId: string;
   locationPublicId: string;
+  companyPublicId?: string;
   visitType: string;
   purposeCode: string;
   purposeDescription: string;
@@ -56,6 +61,7 @@ export interface VisitFormValues {
   plannedStart: string;
   plannedEnd: string;
   escortRequired: boolean;
+  retentionUntil?: string;
 }
 
 export interface ScreeningFormValues {
@@ -71,11 +77,13 @@ export interface VisitCheckInFormValues {
   badgePrinted: boolean;
   orientationCompleted: boolean;
   accessGroupId: string;
+  checkinDeviceId?: string;
 }
 
+/** PDF #396: `{ badge_returned, reason }`. */
 export interface VisitCheckOutFormValues {
-  checkoutReason: string;
-  notes: string;
+  badgeReturned: boolean;
+  reason: string;
 }
 
 /** One-time response of POST /visits/{id}/check-in. */

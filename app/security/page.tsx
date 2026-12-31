@@ -2,44 +2,66 @@
 
 import * as React from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Tabs } from "@/components/ui/Tabs";
-import {
-  SecurityHeaderActions,
-  SecurityPageTitle,
-  SuspiciousActivityTab,
-  VerificationIssuesTab,
-} from "@/components/features/security";
+import { AdminEntityWorkspace } from "@/components/features/admin/AdminEntityWorkspace";
+import { Card } from "@/components/ui/Card";
+import { deviceCredentialsAdmin, deviceEventsAdmin } from "@/lib/api/admin";
+import { deviceCredentialsConfig, deviceEventsConfig } from "@/config/admin-modules";
 
-const TAB_ITEMS = [
-  { value: "issues", label: "Verification Issues" },
-  { value: "suspicious", label: "Suspicious Activity" },
-];
+function SecurityStats() {
+  const [stats, setStats] = React.useState<{ events: number; critical: number; credentials: number } | null>(null);
 
-const TAB_META: Record<string, { title: string; subtitle: string }> = {
-  issues: {
-    title: "Verification Issues",
-    subtitle: "Investigate biometrics & credential recognition warnings",
-  },
-  suspicious: {
-    title: "Suspicious Activity",
-    subtitle: "Real-time threat assessment & policy violation detection",
-  },
-};
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      deviceEventsAdmin.list({ per_page: 1, page: 1 }).catch(() => null),
+      deviceEventsAdmin.list({ severity: "critical", per_page: 1, page: 1 }).catch(() => null),
+      deviceCredentialsAdmin.list({ per_page: 1, page: 1 }).catch(() => null),
+    ]).then(([events, critical, credentials]) => {
+      if (cancelled) return;
+      setStats({
+        events: events?.total ?? 0,
+        critical: critical?.total ?? 0,
+        credentials: credentials?.total ?? 0,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
+  const cards = [
+    { label: "Device events", value: stats?.events },
+    { label: "Critical events", value: stats?.critical },
+    { label: "Device credentials", value: stats?.credentials },
+  ];
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {cards.map((card) => (
+        <Card key={card.label} padding="md">
+          <p className="text-xs text-foreground-muted">{card.label}</p>
+          <p className="mt-1 text-2xl font-semibold text-foreground">{card.value === undefined || card.value === null ? "—" : card.value}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/** Security console backed by device events + credentials (PDF #154–161). */
 export default function SecurityPage() {
-  const [tab, setTab] = React.useState("issues");
-  const meta = TAB_META[tab] ?? TAB_META.issues;
-
   return (
     <DashboardLayout
-      guarded={false}
-      header={<SecurityPageTitle title={meta.title} subtitle={meta.subtitle} />}
-      headerActions={<SecurityHeaderActions />}
+      header={
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold leading-tight text-foreground">Security</h1>
+          <p className="truncate text-xs text-foreground-muted">Device alerts and issued credentials</p>
+        </div>
+      }
       width="full"
       className="space-y-5 pb-4"
     >
-      <Tabs items={TAB_ITEMS} value={tab} onChange={setTab} variant="underline" />
-      {tab === "suspicious" ? <SuspiciousActivityTab /> : <VerificationIssuesTab />}
+      <SecurityStats />
+      <AdminEntityWorkspace config={deviceEventsConfig} embedded />
+      <AdminEntityWorkspace config={deviceCredentialsConfig} embedded />
     </DashboardLayout>
   );
 }

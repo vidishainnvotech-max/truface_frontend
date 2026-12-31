@@ -1,45 +1,26 @@
 import * as React from "react";
 import { ApiError } from "./errors";
-import { request } from "./request";
-import { apiTenantToTenant, tenantFormToApiPayload } from "./mappers";
-import type { Tenant, TenantAdminFormValues, TenantFormValues } from "@/types/tenants";
+import { adminFetch, adminList, enc, pickData } from "./admin";
+import { apiTenantToTenant } from "./mappers";
+import type { Tenant } from "@/types/tenants";
 
+/**
+ * Tenants client (PDF #1–2: list + detail only — the backend exposes no
+ * tenant create/update/delete endpoint). Goes through the /api/admin BFF
+ * proxy, so tenant scoping/permissions are enforced server-side.
+ */
 export async function listTenants(): Promise<{ tenants: Tenant[]; total: number }> {
-  const body = await request<{ data?: unknown; total?: number }>("/api/tenants");
-  const rows = Array.isArray(body?.data) ? body.data : [];
-  return {
-    tenants: rows.map((row) => apiTenantToTenant(row)),
-    total: typeof body?.total === "number" ? body.total : rows.length,
-  };
+  const { rows, total } = await adminList("/tenants", { per_page: 100, page: 1 });
+  return { tenants: rows.map((row) => apiTenantToTenant(row)), total };
 }
 
 export async function getTenant(id: string): Promise<Tenant> {
-  const body = await request<{ data?: unknown }>("/api/tenants/" + encodeURIComponent(id));
-  const raw = body?.data ?? body;
+  const body = await adminFetch<{ data?: unknown }>(`/tenants/${enc(id)}`);
+  const raw = pickData(body);
   if (!raw || typeof raw !== "object" || !("public_id" in raw || "id" in raw)) {
     throw new ApiError("Tenant not found.", 404);
   }
   return apiTenantToTenant(raw);
-}
-
-export async function createTenant(values: TenantFormValues, admin: TenantAdminFormValues): Promise<Tenant> {
-  const body = await request<{ data?: unknown }>("/api/tenants", {
-    method: "POST",
-    body: JSON.stringify({ ...tenantFormToApiPayload(values), admin }),
-  });
-  return apiTenantToTenant(body?.data);
-}
-
-export async function updateTenant(id: string, values: TenantFormValues): Promise<Tenant> {
-  const body = await request<{ data?: unknown }>("/api/tenants/" + encodeURIComponent(id), {
-    method: "PUT",
-    body: JSON.stringify(tenantFormToApiPayload(values)),
-  });
-  return apiTenantToTenant(body?.data);
-}
-
-export async function deleteTenant(id: string): Promise<void> {
-  await request("/api/tenants/" + encodeURIComponent(id), { method: "DELETE" });
 }
 
 export interface UseTenantResult {

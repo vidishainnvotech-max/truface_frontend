@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   let up;
   try {
-    up = await apiFetch("/login", { method: "POST", body: { identifier, password } });
+    up = await apiFetch("/auth/login", { method: "POST", body: { identifier, password } });
   } catch {
     return NextResponse.json({ success: false, message: "Unable to reach the API server." }, { status: 502 });
   }

@@ -32,29 +32,46 @@ export interface Employee {
   /** Assigned employee group public id, when the backend provides one. */
   groupId?: string | null;
   groupName?: string;
+  /** PDF #209/#207 fields, when the backend provides them. */
+  companyId?: number | null;
+  payrollCode?: string;
+  legacyBiometricCode?: string;
+  sourceSystem?: string;
+  sourceReference?: string;
+  confirmationDate?: string;
+  probationEndDate?: string;
+  resignationSubmittedDate?: string;
+  lastWorkingDate?: string;
+  separationReasonCode?: string;
 }
 
+/**
+ * Fields mirror the PDF employee contract (#207 create / #210 update):
+ * `name, email, password, password_confirmation, company_id` plus
+ * payroll/source/lifecycle fields and the three enablement flags.
+ * Department/designation/location/category/group live on
+ * `/employee-assignments` (#187), phone on `/employees/{id}/contacts` (#218) —
+ * they are intentionally NOT part of this form/payload.
+ */
 export interface EmployeeFormValues {
-  username: string;
   fullName: string;
   email: string;
-  phone: string;
-  department: string;
-  designation: string;
+  /** Create only — numeric company id. Never sent on update. */
+  companyId?: string;
+  payrollCode?: string;
+  legacyBiometricCode?: string;
+  sourceSystem?: string;
+  sourceReference?: string;
   joiningDate: string;
-  location: string;
-  employeeType: EmployeeType;
-  shiftPattern: string;
-  biometrics: { face: boolean; fingerprint: boolean; rfid: boolean };
-  securityLevel: SecurityLevel;
+  confirmationDate?: string;
+  probationEndDate?: string;
+  resignationSubmittedDate?: string;
+  lastWorkingDate?: string;
+  separationReasonCode?: string;
   status: EmployeeStatus;
   attendanceEnabled: boolean;
   accessControlEnabled: boolean;
   mobileAttendanceEnabled: boolean;
-  /** Optional category public id ("" = none). Sent as employee_category_id. */
-  categoryId: string;
-  /** Optional group public id ("" = none). Sent as employee_group_id. */
-  groupId: string;
   /** Create only — never sent on update. */
   password: string;
   passwordConfirmation: string;
@@ -166,14 +183,22 @@ export interface EmployeeCategory {
 }
 
 export interface EmployeeCategoryFormValues {
+  /** Create only (PDF #195) — not sent on update (#197). */
+  code: string;
   name: string;
   categoryClass: string;
+  companyId?: string;
+  statutoryClassification?: string;
   description: string;
   attendanceRequired: boolean;
   shiftEligible: boolean;
   overtimeEligible: boolean;
   accessRiskLevel: AccessRiskLevel;
+  colorHex?: string;
+  sortOrder?: string;
   status: "active" | "inactive";
+  effectiveFrom?: string;
+  effectiveTo?: string;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -201,8 +226,12 @@ export interface EmployeeGroup {
 }
 
 export interface EmployeeGroupFormValues {
+  /** Create only (PDF #201) — not sent on update (#203). */
+  code: string;
   name: string;
   groupType: EmployeeGroupType;
+  companyId?: string;
+  parentGroupId?: string;
   description: string;
   externalCode: string;
   sortOrder: string;
