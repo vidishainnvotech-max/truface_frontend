@@ -87,7 +87,11 @@ function DashboardHeader() {
 }
 
 function HeaderActions() {
-  const today = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const [today, setToday] = React.useState("");
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }));
+  }, []);
   return (
     <>
       <button

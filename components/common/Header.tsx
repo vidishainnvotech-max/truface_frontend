@@ -20,7 +20,7 @@ export function Header({ breadcrumbs, children, actions, onMenuClick, className 
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 flex h-[var(--header-height)] items-center gap-4 border-b border-border bg-surface/95 px-6 backdrop-blur py-3",
+        "z-30 flex h-[var(--header-height)] items-center gap-4 border-b border-border bg-surface/95 px-6 backdrop-blur py-3 mb-4",
         className
       )}
     >

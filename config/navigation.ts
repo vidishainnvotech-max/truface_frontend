@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Settings,
   KeyRound,
-  Building2,
   Briefcase,
   Landmark,
   CalendarDays,
@@ -98,7 +97,6 @@ export const navigation: NavSection[] = [
   {
     title: "Organisation",
     items: [
-      { label: "Tenants", href: "/tenants", icon: Building2 },
       { label: "Cost Centres", href: "/cost-centres", icon: Landmark },
     ],
   },

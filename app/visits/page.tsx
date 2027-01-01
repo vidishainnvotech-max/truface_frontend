@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { PageHeader } from "@/components/common";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -125,15 +124,17 @@ export default function VisitsPage() {
     <DashboardLayout
       guarded={false}
       header={
-        <PageHeader
-          title="Visitor Management"
-          description="Track everyone visiting employees, clients or others in the company — from preregistration to check-out"
-          actions={
-            <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} href="/visits/new">
-              New Visit
-            </Button>
-          }
-        />
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold leading-tight text-foreground">Visitor Management</h1>
+          <p className="truncate text-xs text-foreground-muted">
+            Track everyone visiting employees, clients or others in the company — from preregistration to check-out
+          </p>
+        </div>
+      }
+      headerActions={
+        <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} href="/visits/new">
+          New Visit
+        </Button>
       }
       width="full"
       className="space-y-5 pb-4"

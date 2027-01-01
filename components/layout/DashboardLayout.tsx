@@ -9,8 +9,6 @@ import { AuthGuard } from "@/components/common/AuthGuard";
 import { defaultUser } from "@/config/navigation";
 import type { Crumb } from "@/components/common/Breadcrumbs";
 
-const currentYear = new Date().getFullYear();
-
 export interface DashboardLayoutProps {
   children: React.ReactNode;
   breadcrumbs?: Crumb[];
@@ -36,7 +34,13 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [currentYear, setCurrentYear] = React.useState<number | null>(null);
   const displayUser = user ?? defaultUser;
+
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   const shell = (
     <div className="flex h-screen overflow-hidden bg-surface-muted">
@@ -61,9 +65,11 @@ export function DashboardLayout({
           {header}
         </Header>
         <main className={cn("flex-1 p-6", width === "default" && "mx-auto w-full max-w-[1440px]", className)}>{children}</main>
-        <footer className="border-t border-border px-6 py-3 text-xs text-foreground-muted">
-          © {currentYear} TruFace Solutions. All rights reserved.
-        </footer>
+        {currentYear !== null && (
+          <footer className="border-t border-border px-6 py-3 text-xs text-foreground-muted">
+            © {currentYear} TruFace Solutions. All rights reserved.
+          </footer>
+        )}
       </div>
     </div>
   );
